@@ -354,10 +354,10 @@ Depends on Phases 8–10.
 - [x] Provide a read-only evaluation verification command with JSON output and explicit exit statuses.
 - [x] Verify saved evaluation artifact hashes, report consistency, and database session/result linkage read-only.
 - [x] Define the [strategy activation and rollback contract](docs/strategy_activation.md), including exact snapshot restoration, atomic version checks, and restart behavior.
-- [ ] Restore the previous configuration when a change fails evaluation.
+- [x] Preserve the accepted baseline for failed evaluations and provide exact snapshot restoration after a failed host acceptance check (opt-in snapshot mode; injected-provider verification).
 - [ ] Demonstrate a live, traceable analysis update and repeatable comparison
   reporting improvement, regression, or no change.
-- [ ] Test rejection and rollback of harmful or invalid updates.
+- [x] Test rejection and rollback of harmful or invalid updates (opt-in snapshot mode; live demonstration remains pending).
 
 Persisting a configuration update alone does not establish improvement.
 `StrategyProposal` requires a nonblank explanation and finite JSON configuration
@@ -371,7 +371,15 @@ regression tolerance. `StrategyEvaluator` implements scoring, covered by
 `tests/test_evaluation.py`. `EvaluationRunner` collects isolated attempts and
 scores them; `tests/test_evaluation_runner.py` verifies the collection flow with
 an injected client. Live verification, full comparison-manifest validation,
-measured scores, and enforcement before activation remain unimplemented.
+and measured live scores remain unimplemented. Opt-in `StrategySnapshotClient`
+activation requires a verified IMPROVEMENT plus a host execution-provenance
+authorization callback; the default legacy reflection loader remains ungated until
+explicit snapshot-mode initialization. Eleven tests in
+`tests/test_strategy_activation.py` verify exact restoration, nested/null/type
+preservation, retained evidence, harmful/invalid/stale rejection, concurrent
+activation, idempotency, transaction rollback, restart loading, admission refusal
+for corrupt accepted state, and per-claim configuration capture. These injected
+evaluations establish state handling, not model quality or production authorization.
 
 ### Phase 13 — Web interface and human controls
 

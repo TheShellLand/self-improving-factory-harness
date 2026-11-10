@@ -44,8 +44,11 @@ class Coordinator:
         issue, session_id = claim
         try:
             self.hotloader.sync_once()
+            strategy = self.vault.session_strategy(session_id)
+            if strategy is None:
+                strategy = self.hotloader.get_active_config()
             outcome = ExecutionOutcome.model_validate(await self.runner(
-                issue, session_id, self.hotloader.get_active_config()))
+                issue, session_id, strategy))
             observer = ObserverModule(self.vault)
             for payload in outcome.observations:
                 observer.process_telemetry(SignalPulse(

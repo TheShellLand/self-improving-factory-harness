@@ -1,6 +1,8 @@
 # Strategy activation and rollback contract
 
-Status: Phase 12 design. Activation enforcement and rollback remain unimplemented.
+Status: opt-in activation enforcement and restoration implemented and tested with
+injected evaluation providers. Production provenance authorization and live
+activation/restoration demonstration remain pending.
 This contract extends the [evaluation contract](strategy_evaluation.md). Existing
 reflection and hotloader APIs are not an adoption gate.
 
@@ -76,3 +78,48 @@ implementation. Keep settings in config classes and connections in client classe
 A live demonstration must link a real comparison, activation, failed acceptance
 condition where applicable, restoration decision, and subsequent loaded snapshot.
 Do not mark implementation or live rollback complete based on this contract.
+
+## Using snapshot mode
+
+`StrategySnapshotClient(database_path, authorize_evidence=host_callback)` owns
+activation and restoration transactions. Initialize explicitly while execution is
+stopped using `initialize(snapshot, expected_legacy_update_id=...)`. The host selects
+the initial accepted snapshot and acknowledges the latest legacy insertion ID;
+the default expected ID is zero. Initialization is irreversible through this API.
+It switches the hotloader to complete accepted snapshots. Later legacy reflection
+updates remain proposals in the vault and cannot change accepted configuration.
+Existing installations retain legacy merge behavior until explicitly initialized.
+
+Call `activate(operation_id, expected_version, evaluation_directory)` with the
+complete evaluation from `EvaluationRunner`. The service copies bounded regular
+files without following symlinks, verifies the private copy using
+`EvaluationEvidenceClient`, and requires an IMPROVEMENT under text-v1. The host
+callback must independently authenticate the declared run provenance and approve
+the policy; returning exactly True is required. Artifact hashes establish
+consistency, not authenticity. There is no default permissive callback.
+
+The exact verified manifest and artifact bytes are retained as a ZIP blob with a
+SHA-256 digest in the same SQLite transaction as the snapshot and active pointer.
+The evidence budget defaults to 64 MiB through `StrategyActivationConfig`. A
+callback receives a copy of the verified manifest, and cannot mutate the retained
+candidate. No external staging directory needs to survive a commit.
+
+`restore(operation_id, expected_version, reason=...)` restores the complete
+snapshot preceding that activation and increments the version. A stale version
+cannot overwrite newer accepted state. Operation IDs are durable request
+identities: identical retries return the first committed version, even after a
+later restoration or loss of the original evaluation directory. Reusing an ID
+with different request parameters is rejected. A retried activation reauthorizes
+its retained manifest through the host callback.
+
+Claims atomically record the accepted version in `session_strategies`; the
+coordinator uses that captured snapshot even if activation happens before runner
+startup. Corrupt accepted state prevents claims before session creation. The
+hotloader exposes `accepted_version` as its applied-version acknowledgment and
+reconstructs the exact current snapshot after restart. No browser/API activation
+or restoration route is exposed; host authorization integration remains pending.
+
+`tests/test_strategy_activation.py` collects real temporary evaluation vaults with
+an injected provider, then exercises acceptance, rejection, concurrency, evidence
+retention, rollback, stale requests, corrupted state, and captured task versions.
+This does not establish live strategy improvement.

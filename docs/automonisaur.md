@@ -30,6 +30,7 @@ while reusing the existing config/environment convention.
 | Evaluation collection | The JSON helper loses nested types and has no session lifecycle | Reuse `PiRunner`, `Vault`, and the scorer; standard JSON retains typed attempt evidence |
 | Evaluation records | The JSON helper stringifies nested values | Reuse Pydantic and `ExecutionOutcome` for typed scoring inputs; keep suite policy in `EvaluationConfig` |
 | Strategy proposal validation | The JSON helper stringifies values and does not validate proposals | Reuse Pydantic strict models and JSON value validation in `StrategyProposal` |
+| Strategy activation and restoration | Installed integrations have no SQLite transaction/snapshot client; the JSON helper loses exact types | Reuse `DatabaseClient`, `StrategyProposal`, and `EvaluationEvidenceClient`; retain exact verified evidence and snapshots transactionally in `StrategySnapshotClient` |
 | Legacy configuration validation | The same helper serializes strings without validating stored objects | Hotloader validates JSON objects and records rejected update IDs through `Vault` before advancing |
 | Pi event persistence | The JSON helper loses nested types; no pi adapter exists | Reuse `SignalPulse` and `Vault.record` through `PiEventRecorder` |
 | Structured pi results | The same JSON helper offers serialization, not typed validation | Reuse SIFH's `ExecutionOutcome` with a strict JSON parser and proposal checks |

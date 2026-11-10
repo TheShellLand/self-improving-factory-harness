@@ -66,6 +66,8 @@ class Vault:
                 return None
             if connection.execute("SELECT 1 FROM commit_proposals WHERE status = 'PREPARED'").fetchone():
                 return None
+            from core.strategy_activation import StrategySnapshotClient
+            strategy = StrategySnapshotClient._active(connection)
             row = connection.execute(
                 "SELECT * FROM issues WHERE status IN ('OPEN', 'WAITING') "
                 "ORDER BY priority_score DESC, issue_id LIMIT 1").fetchone()
@@ -77,9 +79,25 @@ class Vault:
                 "INSERT INTO agent_sessions (session_id, start_time, status) VALUES (?, ?, 'RUNNING')",
                 (session_id, time.time()))
             connection.execute("INSERT INTO issue_runs VALUES (?, ?)", (session_id, row["issue_id"]))
+            if strategy is not None:
+                connection.execute("INSERT INTO session_strategies VALUES (?, ?)",
+                                   (session_id, strategy["version"]))
             self._record(connection, SignalPulse(action_type="ACTION_START", payload={
                 "issue_id": row["issue_id"], "session_id": session_id}))
             return dict(row), session_id
+
+    def session_strategy(self, session_id):
+        from core.strategy_activation import StrategySnapshotClient
+        from core.strategy import StrategyProposal
+        with self.database.connect() as connection:
+            row = connection.execute("SELECT s.snapshot, s.snapshot_hash FROM session_strategies c "
+                "JOIN strategy_snapshots s USING(version) WHERE c.session_id = ?", (session_id,)).fetchone()
+        if row is None:
+            return None
+        snapshot = json.loads(row[0], object_pairs_hook=StrategyProposal.unique_object)
+        if StrategySnapshotClient.digest(StrategySnapshotClient.encoded(snapshot)) != row[1]:
+            raise ValueError("Captured strategy snapshot is corrupt")
+        return snapshot
 
     def finish(self, session_id, success, summary):
         with self.database.connect() as connection:

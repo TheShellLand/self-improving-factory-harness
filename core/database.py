@@ -60,6 +60,17 @@ class DatabaseClient:
             connection.execute("CREATE TABLE IF NOT EXISTS docker_rpc_runs ("
                                "session_id TEXT PRIMARY KEY REFERENCES agent_sessions(session_id), "
                                "container_name TEXT UNIQUE NOT NULL, phase TEXT NOT NULL)")
+            connection.execute("CREATE TABLE IF NOT EXISTS strategy_snapshots ("
+                               "version INTEGER PRIMARY KEY, operation_id TEXT UNIQUE NOT NULL, "
+                               "previous_version INTEGER REFERENCES strategy_snapshots(version), "
+                               "kind TEXT NOT NULL, snapshot TEXT NOT NULL, snapshot_hash TEXT NOT NULL, "
+                               "request_hash TEXT NOT NULL, evidence BLOB, evidence_hash TEXT)")
+            connection.execute("CREATE TABLE IF NOT EXISTS strategy_pointer ("
+                               "singleton INTEGER PRIMARY KEY CHECK(singleton = 1), "
+                               "version INTEGER NOT NULL REFERENCES strategy_snapshots(version))")
+            connection.execute("CREATE TABLE IF NOT EXISTS session_strategies ("
+                               "session_id TEXT PRIMARY KEY REFERENCES agent_sessions(session_id), "
+                               "version INTEGER NOT NULL REFERENCES strategy_snapshots(version))")
             connection.execute("CREATE TABLE IF NOT EXISTS goal_runs ("
                                "session_id TEXT PRIMARY KEY REFERENCES agent_sessions(session_id), "
                                "goal_id TEXT UNIQUE NOT NULL, issue_id TEXT NOT NULL REFERENCES issues(issue_id), "

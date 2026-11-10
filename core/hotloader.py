@@ -22,6 +22,7 @@ class HotLoaderModule:
         self._active_config = {}
         self._last_update_id = 0
         self._stop_event = threading.Event()
+        self.accepted_version = None
 
     def get_active_config(self):
         return deepcopy(self._active_config)
@@ -33,6 +34,14 @@ class HotLoaderModule:
                 (self._last_update_id,))]
 
     def sync_once(self):
+        # Explicit snapshot-mode initialization disables legacy merge adoption.
+        from core.strategy_activation import StrategySnapshotClient
+        active = StrategySnapshotClient(self.db_path).active()
+        if active is not None:
+            changed = self.accepted_version != active["version"]
+            self._active_config = active["snapshot"]
+            self.accepted_version = active["version"]
+            return int(changed)
         applied = 0
         for update in self._fetch_pending_updates():
             try:

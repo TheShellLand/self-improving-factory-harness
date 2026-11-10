@@ -1,8 +1,9 @@
 # Docker RPC lifecycle acceptance contract
 
 This contract defines the Phase 9 transport milestone. `DockerRpcClient` implements
-the text-only transport and has real offline lifecycle evidence. The full failure
-matrix, production recovery integration, and container inference remain pending.
+the text-only transport and has real offline lifecycle evidence. Failure modes
+are tested with injected Docker responses. Real-daemon fault injection, production
+recovery integration, and container inference remain pending.
 See [runtime setup](runtime_guide.md) for existing helpers and
 [pi RPC semantics](pi_client.md) for the supported host protocol.
 

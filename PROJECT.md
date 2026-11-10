@@ -275,15 +275,15 @@ Depends on Phase 8.
 - [x] Keep the Docker socket and parent checkout write access out of child containers.
 - [x] Bound captured and streamed output and enforce execution timeouts.
 - [x] Confirm child termination on cancellation.
-- [ ] Test success, failure, timeout, cancellation, and failed cleanup; block work
-  for recovery when termination is uncertain.
+- [x] Test success, failure, timeout, cancellation, and failed cleanup; block work
+  for recovery when termination is uncertain (mocked failures plus real offline lifecycle checks).
 - [ ] Run one submitted issue in a real container with session-linked events and
   a final result, without code promotion.
 
 Transport evidence (2026-11-09): `DockerRpcClient` reuses pi settlement and result
 validation, records session-bound container/image identity before startup, and
 registers durable PREPARED/UNCERTAIN admission blockers. `DockerRpcRunner` connects
-it to the coordinator. Sixteen tests in `tests/test_docker_rpc.py` cover configuration,
+it to the coordinator. Twenty-three tests in `tests/test_docker_rpc.py` cover configuration,
 fragmented input, protocol/provider errors, failed storage, deadlines, repeated
 cancellation, cleanup refusal, restart blocking, and coordinator claim preservation.
 Agent build and `scripts/check_agent_rpc.sh` passed. Real offline success, timeout,
@@ -292,8 +292,8 @@ and cancellation passed through `scripts.check_docker_rpc --lifecycle`, retainin
 STOPPED; the image ID is
 `sha256:e94aa12cf30f29cc998429af716f98dac6bf40faa278c70bfd8fd6f77c4c91ec`.
 Stderr is drained without retention. Interrupted creation remains conservatively
-UNCERTAIN even after an absence check; production stop/recovery adapters and the
-full cancellation/daemon-failure matrix remain pending. No container inference
+UNCERTAIN even after an absence check; production stop/recovery adapters and
+real-daemon fault injection remain pending. No container inference
 was claimed: no provider credentials are present in the invoking environment,
 and custom host pi model configuration is deliberately not mounted into children.
 

@@ -23,7 +23,7 @@ Use each guide's evidence and limitations when assessing readiness.
 | --- | --- | --- |
 | 8 | [Goal completion](goal_completion.md) | Host-owned goal state, bounded iteration, and live multi-step verification |
 | 8 | [Event latency](event_latency.md) | Live measurement and valid source/host clock correlation |
-| 9 | [Docker RPC](docker_rpc.md) | Full lifecycle failure matrix, production recovery integration, and real-container issue execution |
+| 9 | [Docker RPC](docker_rpc.md) | Real-daemon fault injection, production recovery integration, and real-container issue execution |
 | 10 | [Proposal verification](proposal_verification.md) | Isolated checks and exact-evidence promotion enforcement |
 | 11 | [Scheduling](scheduling.md) | Durable exclusive admission, controls, and restart recovery |
 | 12 | [Strategy activation](strategy_activation.md) | Production provenance authorization and live activation/restoration evidence |

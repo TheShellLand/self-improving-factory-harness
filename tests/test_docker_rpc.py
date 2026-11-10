@@ -129,6 +129,71 @@ class DockerRpcTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.phase(), "STOPPED")
         self.assertEqual(process.returncode, -9)
 
+    async def test_cancellation_during_startup_proves_stop(self):
+        self.client._command = AsyncMock(side_effect=[(0, b"child-id"), (0, b"image-id")])
+        self.client._cleanup = AsyncMock(return_value=True)
+        with patch("core.docker_rpc.asyncio.create_subprocess_exec", AsyncMock(side_effect=asyncio.CancelledError)):
+            with self.assertRaises(asyncio.CancelledError):
+                await self.client.perform_action("get_state")
+        self.assertEqual(self.phase(), "STOPPED")
+
+    async def test_startup_failure_still_proves_stop(self):
+        self.client._command = AsyncMock(side_effect=[(0, b"child-id"), (0, b"image-id")])
+        self.client._cleanup = AsyncMock(return_value=True)
+        with patch("core.docker_rpc.asyncio.create_subprocess_exec", AsyncMock(side_effect=OSError)):
+            with self.assertRaisesRegex(PiAgentError, "communicate"):
+                await self.client.perform_action("get_state")
+        self.assertEqual(self.phase(), "STOPPED")
+
+    async def test_unreachable_daemon_retains_uncertainty(self):
+        self.client._command = AsyncMock(side_effect=OSError("daemon unavailable"))
+        with self.assertRaises(ExecutionUncertain):
+            await self.client.perform_action("get_state")
+        self.assertEqual(self.phase(), "UNCERTAIN")
+        self.assertIsNone(Vault(self.path).claim_next())
+
+    async def test_event_overflow_aborts_before_excess_callback(self):
+        process, transport = self.transport()
+        self.client.config.max_events = 1
+        events = []
+        with transport, self.assertRaisesRegex(PiAgentError, "event limit"):
+            await self.client.run_inference("hello", on_event=events.append)
+        self.assertEqual(len(events), 1)
+        self.assertEqual(self.phase(), "STOPPED")
+        self.assertEqual(process.returncode, -9)
+
+    async def test_fragmented_utf8_record_is_reassembled(self):
+        process = DockerProcess()
+        record = {"type": "message_update", "text": "café 東京"}
+        wire = json.dumps(record, ensure_ascii=False).encode() + b"\n"
+        boundary = wire.index("東".encode()) + 1
+        process.stdout.feed_data(wire[:boundary])
+        task = asyncio.create_task(self.client._read(process))
+        await asyncio.sleep(0)
+        self.assertFalse(task.done())
+        process.stdout.feed_data(wire[boundary:])
+        self.assertEqual(await task, record)
+
+    async def test_oversized_record_aborts_with_cleanup(self):
+        process, transport = self.transport()
+        self.client.config.max_record_bytes = 8
+        with transport, self.assertRaisesRegex(PiAgentError, "excessive"):
+            await self.client.perform_action("get_state")
+        self.assertEqual(self.phase(), "STOPPED")
+        self.assertEqual(process.returncode, -9)
+
+    async def test_cancellation_with_failed_cleanup_is_uncertain(self):
+        process, transport = self.transport("timeout")
+        self.client._cleanup = AsyncMock(return_value=False)
+        with transport:
+            task = asyncio.create_task(self.client.perform_action("get_state"))
+            await asyncio.sleep(0.01)
+            task.cancel()
+            with self.assertRaises(ExecutionUncertain):
+                await task
+        self.assertEqual(self.phase(), "UNCERTAIN")
+        self.assertEqual(process.returncode, -9)
+
     async def test_failed_cleanup_does_not_return_success(self):
         process, transport = self.transport()
         self.client._cleanup = AsyncMock(side_effect=TimeoutError)

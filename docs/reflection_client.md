@@ -46,3 +46,12 @@ snapshot remains empty. It retains a separate vault and JSON export on failure
 as well as success. Select the provider/model using the existing `SIFH_PROVIDER`
 and `SIFH_MODEL` settings. This smoke check does not demonstrate a live execution
 failure, paired strategy comparison, improvement, or production activation.
+
+Live check on 2026-11-09 with pi 1.4.0 and the existing
+`ollama_gpu_1080ti_tailscale` / `local` provider succeeded under a 600-second
+deadline. Session `961626e1-674f-4e50-9414-24f9b109d089` retained 890 analysis
+events, persisted proposal version 1 and left accepted version 0 unchanged.
+Evidence is retained in `/tmp/sifh-live-reflection-20261109-retry`. An earlier
+180-second attempt timed out with 1,597 retained events and no update. These
+results establish live transport and proposal persistence for the synthetic
+fixture, with no claim about strategy quality.

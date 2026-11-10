@@ -372,6 +372,12 @@ Live analysis attempted on 2026-11-09 with the existing host Ollama provider:
 session `c05bb4f9-38fe-46da-b698-61322f40dd1c` retained 1,597 analysis events but
 reached its 180-second deadline without a settled proposal. Zero updates were
 persisted; evidence remains in `/tmp/sifh-live-reflection-20261109`.
+The retry with a 600-second bound succeeded: session
+`961626e1-674f-4e50-9414-24f9b109d089` retained 890 analysis events and persisted
+proposal version 1 while accepted version 0 remained unchanged. Evidence is in
+`/tmp/sifh-live-reflection-20261109-retry/{vault.db,evidence.json}`; the analysis
+source matches `d9bba91`. This verifies live analysis of a synthetic execution
+fixture, not a paired comparison, automatic activation, or measured improvement.
 `StrategyProposal` requires a nonblank explanation and finite JSON configuration
 with string keys. Unknown proposal fields and duplicate keys in JSON text are
 rejected before writes. `tests/test_convergence.py` verifies rejection without

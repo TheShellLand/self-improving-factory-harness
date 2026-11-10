@@ -76,6 +76,14 @@ data volume to retain your database; `sifh-data` above is the name for a new set
   CLI access is required on the host running it; `ExecutorCore` provides async access.
 - `core/critic.py` reads session evidence. `EvolutionEngine` requires an injected
   reflection provider; `HotLoaderModule` applies its persisted JSON configuration.
+- `core/reflection_client.py` supplies bounded asynchronous pi analysis with
+  exact-session evidence. It requires opt-in accepted snapshot mode; proposals
+  remain inactive until separately evaluated and authorized. See
+  [reflection analysis](docs/reflection_client.md).
+- `core/strategy_activation.py` retains verified evaluations and complete accepted
+  snapshots, supports exact restoration, and captures the strategy at task claim.
+- `core/docker_rpc.py` supplies session-bound Docker RPC, bounded output/deadlines,
+  and durable blockers for uncertain termination. Real offline lifecycle checks pass.
 
 - `core/commit_service.py` links Git proposals and commit hashes to SQLite sessions.
   Interrupted PREPARED records retain recovery evidence and block new work.
@@ -84,7 +92,7 @@ data volume to retain your database; `sifh-data` above is the name for a new set
 - `core/coordinator.py` processes one issue through an injected runner, optional
   gatekeeper proposal, session-scoped reflection, and configuration reload.
 
-The continuous scheduler, pi RPC adapter, production recovery adapters,
+The continuous scheduler, live container issue verification, production recovery adapters,
 experience-drift analysis, and frontend
 are unfinished. The image runs the API and includes Python dependencies and Git;
 it does not include a `pi` agent or Docker CLI. `PROJECT.md` distinguishes verified

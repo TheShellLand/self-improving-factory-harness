@@ -14,6 +14,8 @@ Use each guide's evidence and limitations when assessing readiness.
 | [Pi client](pi_client.md) | Implemented host RPC client, runner, event persistence, and live-check helper |
 | [Recovery](recovery.md) | Existing recovery service and API; production adapters remain pending |
 | [Strategy evaluation](strategy_evaluation.md) | Fixed suite, implemented collection/scoring, evidence verification, and adoption limits |
+| [Reflection analysis](reflection_client.md) | Bounded pi analysis of exact-session evidence; inactive proposals |
+| [Strategy activation](strategy_activation.md) | Opt-in evaluated activation, exact restoration, and captured task versions |
 
 ## Acceptance contracts for remaining work
 
@@ -21,10 +23,10 @@ Use each guide's evidence and limitations when assessing readiness.
 | --- | --- | --- |
 | 8 | [Goal completion](goal_completion.md) | Host-owned goal state, bounded iteration, and live multi-step verification |
 | 8 | [Event latency](event_latency.md) | Live measurement and valid source/host clock correlation |
-| 9 | [Docker RPC](docker_rpc.md) | Bidirectional transport, bounded lifecycle, and real-container issue execution |
+| 9 | [Docker RPC](docker_rpc.md) | Full lifecycle failure matrix, production recovery integration, and real-container issue execution |
 | 10 | [Proposal verification](proposal_verification.md) | Isolated checks and exact-evidence promotion enforcement |
 | 11 | [Scheduling](scheduling.md) | Durable exclusive admission, controls, and restart recovery |
-| 12 | [Strategy activation](strategy_activation.md) | Atomic adoption and complete snapshot restoration |
+| 12 | [Strategy activation](strategy_activation.md) | Production provenance authorization and live activation/restoration evidence |
 | 14 | [Operator authorization](operator_authorization.md) | Production identity integration and backend permission enforcement |
 | 14 | [Execution stop](execution_stop.md) | Host/child identity verification and fencing against new launches |
 | 14 | [Backup and restore](backup_restore.md) | Consistent capture and verified isolated restoration |

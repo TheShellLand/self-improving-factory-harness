@@ -1,5 +1,6 @@
 """Persist reflection proposals supplied by an explicit analysis provider."""
 import json
+import inspect
 import time
 from core.critic import CriticModule
 from core.database import DatabaseClient
@@ -34,6 +35,8 @@ class EvolutionEngine:
             session_id = context.get("session_id") if isinstance(context, dict) else None
             traces = critic.correlate_failures_to_signals(session_id) if session_id else []
             update = self.reflection_provider(issue, traces)
+            if inspect.isawaitable(update):
+                update = await update
             if update is not None:
                 update = StrategyProposal.model_validate(update).model_dump()
                 versions.append(self._commit_knowledge_update(
@@ -51,11 +54,24 @@ class EvolutionEngine:
             return existing[0]
         traces = CriticModule(self.db_path).correlate_failures_to_signals(session_id)
         update = self.reflection_provider(issue, traces)
+        if inspect.isawaitable(update):
+            return self._await_reflection(update, session_id)
+        return self._persist_reflection(update, session_id)
+
+    def _persist_reflection(self, update, session_id):
         if update is None:
             return None
         update = StrategyProposal.model_validate(update).model_dump()
         return self._commit_knowledge_update(
             update["logic_description"], update["prompt_weights"], source_id=session_id)
+
+    async def reflect_session_async(self, issue, session_id):
+        """Support bounded asynchronous model analysis without blocking the event loop."""
+        result = self.reflect_session(issue, session_id)
+        return await result if inspect.isawaitable(result) else result
+
+    async def _await_reflection(self, update, session_id):
+        return self._persist_reflection(await update, session_id)
 
     def _commit_knowledge_update(self, desc, weights, *, source_id=None):
         proposal = StrategyProposal(logic_description=desc, prompt_weights=weights)

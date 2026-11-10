@@ -168,7 +168,7 @@ Evidence: `tests/test_ui_bridge.py` and recovery API tests in
 - [x] Deduplicate session-scoped updates and version them transactionally with
   a REFLECTION signal.
 - [x] Load configuration by insertion ID so equal timestamps do not skip updates.
-- [ ] Connect a real analysis client (Phase 12).
+- [x] Connect a real analysis client (Phase 12; live comparison remains pending).
 - [ ] Evaluate drift and measure strategy quality (Phase 12).
 - [x] Handle invalid legacy updates without silently losing later records (Phase 12).
 
@@ -335,7 +335,7 @@ Depends on Phases 8–10 and Phase 14's execution-stop/recovery support.
 
 Depends on Phases 8–10.
 
-- [ ] Connect a real analysis client using exact-session evidence.
+- [x] Connect a real analysis client using exact-session evidence.
 - [x] Validate strategy proposals and version configuration updates.
 - [x] Handle invalid updates without silently losing later records.
 - [x] Define an evaluation task set, baseline, success metric, and regression
@@ -360,6 +360,18 @@ Depends on Phases 8–10.
 - [x] Test rejection and rollback of harmful or invalid updates (opt-in snapshot mode; live demonstration remains pending).
 
 Persisting a configuration update alone does not establish improvement.
+`PiReflectionClient` connects the bounded pi transport to asynchronous session
+reflection, checks session/issue ownership, rejects oversized or mixed-session
+evidence, validates strict proposals, and retains `pi-reflection` events. It
+requires accepted snapshot mode so analysis proposals cannot activate through
+legacy merging. Five tests in `tests/test_reflection_client.py` cover the
+integration, rejection, failure, cancellation, and inactive-candidate boundary.
+The optional `scripts.check_reflection` helper uses explicitly synthetic failed
+execution evidence for a real analysis call; it does not measure model improvement.
+Live analysis attempted on 2026-11-09 with the existing host Ollama provider:
+session `c05bb4f9-38fe-46da-b698-61322f40dd1c` retained 1,597 analysis events but
+reached its 180-second deadline without a settled proposal. Zero updates were
+persisted; evidence remains in `/tmp/sifh-live-reflection-20261109`.
 `StrategyProposal` requires a nonblank explanation and finite JSON configuration
 with string keys. Unknown proposal fields and duplicate keys in JSON text are
 rejected before writes. `tests/test_convergence.py` verifies rejection without

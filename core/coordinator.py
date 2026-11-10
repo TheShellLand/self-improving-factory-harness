@@ -3,6 +3,8 @@
 This module does not select a model, run a daemon, or interpret pi RPC events.
 The host supplies an async runner returning ExecutionOutcome.
 """
+import inspect
+
 from pydantic import BaseModel, ConfigDict, Field
 
 from core.observer import ObserverModule
@@ -61,7 +63,9 @@ class Coordinator:
                     raise RuntimeError("Code changes require the configured gatekeeper")
                 self.commit_service.apply(session_id, outcome.commit_message,
                                           [change.model_dump() for change in outcome.file_changes])
-            self.evolution.reflect_session(issue, session_id)
+            reflection = self.evolution.reflect_session(issue, session_id)
+            if inspect.isawaitable(reflection):
+                await reflection
             self.hotloader.sync_once()
             self.vault.finish(session_id, outcome.success, outcome.summary)
         except Exception as error:

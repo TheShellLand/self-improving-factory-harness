@@ -86,8 +86,10 @@ PYTHONPATH=. python -m scripts.test_vault_write
 
 Tests use disposable state and mock Docker execution. The coordinator integration
 test uses a deterministic runner, real temporary Git, and real temporary SQLite.
-It does not prove the live autonomous loop is operational. Docker runner integration, real reflection analysis, continuous scheduling, and
-production recovery are unfinished. The host PiRunner adapter exists; see
+It does not prove the live autonomous loop is operational. Live container issue
+execution, live strategy comparisons, continuous scheduling, and production
+recovery are unfinished. The [reflection client](reflection_client.md) and host
+PiRunner adapter exist; see
 [pi client verification](pi_client.md) for its separate live arithmetic check.
 
 ## Signal integration

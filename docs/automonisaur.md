@@ -23,6 +23,7 @@ while reusing the existing config/environment convention.
 | Docker bidirectional RPC | Re-inspected installed `subprocessWrapper/run.py`; blocking `communicate()` has no deadlines or streaming exchange | `DockerRpcClient` reuses `PiClient` settlement/result validation and config conventions, with bounded asyncio Docker pipes and durable vault blockers |
 | Git proposals and recovery evidence | No Git client in the inspected revision | `GitClient` retains validation, rollback, and recovery checks |
 | Model and HTTP integrations | Existing clients include Ollama and Requests | Revisit when implementing a real provider; no unused clients added |
+| Reflection analysis | Re-inspected `OllamaClient.chat`; it is provider-specific and does not retain pi RPC settlement or exact-session events | Reuse bounded `PiClient`, `PiEventRecorder`, and `StrategyProposal` in `PiReflectionClient` rather than add a second inference transport |
 | Signal identifiers | `uuidWrapper.Uuid.hex` generates UUID1 | Retain random UUID4 identifiers |
 | Signal serialization | `jsonWrapper.Json.dumps_dict` converts values to strings | Retain typed JSON with non-finite numbers rejected |
 | Evaluation evidence verification | No upstream SQLite client; JSON helper loses types | `EvaluationEvidenceClient` uses read-only SQLite and reuses the scorer and strict JSON key checks |

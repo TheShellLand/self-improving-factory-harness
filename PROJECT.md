@@ -119,8 +119,8 @@ or the API starts against it.
 - [x] Expose synchronous execution to async callers through a worker thread.
 - [x] Verify the built API runtime separately from mocked Docker tests.
 - [x] Package pi and its dependencies in an agent image (Phase 9).
-- [ ] Connect bidirectional RPC and bounded streaming output (Phase 9).
-- [ ] Confirm child termination on cancellation (Phase 9).
+- [x] Connect bidirectional RPC and bounded streaming output (Phase 9; offline real-container verification).
+- [x] Confirm child termination on cancellation (Phase 9; offline real-container verification).
 
 Evidence: `tests/test_orchestration.py`, `tests/test_executor.py`, and Docker/API
 smoke checks. The current image contains Python, Git, Bash, and the API, but no
@@ -270,15 +270,32 @@ Depends on Phase 8.
 
 - [x] Build an agent image containing pi and its runtime dependencies.
 - [x] Verify real container get_state RPC without inference using a bounded offline smoke helper.
-- [ ] Connect bidirectional RPC through the Docker client.
-- [ ] Pass only required credentials from environment variables.
-- [ ] Keep the Docker socket and parent checkout write access out of child containers.
-- [ ] Bound captured and streamed output and enforce execution timeouts.
-- [ ] Confirm child termination on cancellation.
+- [x] Connect bidirectional RPC through the Docker client.
+- [x] Pass only required credentials from environment variables.
+- [x] Keep the Docker socket and parent checkout write access out of child containers.
+- [x] Bound captured and streamed output and enforce execution timeouts.
+- [x] Confirm child termination on cancellation.
 - [ ] Test success, failure, timeout, cancellation, and failed cleanup; block work
   for recovery when termination is uncertain.
 - [ ] Run one submitted issue in a real container with session-linked events and
   a final result, without code promotion.
+
+Transport evidence (2026-11-09): `DockerRpcClient` reuses pi settlement and result
+validation, records session-bound container/image identity before startup, and
+registers durable PREPARED/UNCERTAIN admission blockers. `DockerRpcRunner` connects
+it to the coordinator. Sixteen tests in `tests/test_docker_rpc.py` cover configuration,
+fragmented input, protocol/provider errors, failed storage, deadlines, repeated
+cancellation, cleanup refusal, restart blocking, and coordinator claim preservation.
+Agent build and `scripts/check_agent_rpc.sh` passed. Real offline success, timeout,
+and cancellation passed through `scripts.check_docker_rpc --lifecycle`, retaining
+`/tmp/sifh-docker-lifecycle-20261109/{vault.db,evidence.json}`. All three runs are
+STOPPED; the image ID is
+`sha256:e94aa12cf30f29cc998429af716f98dac6bf40faa278c70bfd8fd6f77c4c91ec`.
+Stderr is drained without retention. Interrupted creation remains conservatively
+UNCERTAIN even after an absence check; production stop/recovery adapters and the
+full cancellation/daemon-failure matrix remain pending. No container inference
+was claimed: no provider credentials are present in the invoking environment,
+and custom host pi model configuration is deliberately not mounted into children.
 
 ### Phase 10 — Verify proposed code before applying it
 

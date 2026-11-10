@@ -62,6 +62,8 @@ class Vault:
             connection.execute("BEGIN IMMEDIATE")
             if connection.execute("SELECT 1 FROM agent_sessions WHERE status = 'RUNNING'").fetchone():
                 return None
+            if connection.execute("SELECT 1 FROM docker_rpc_runs WHERE phase != 'STOPPED'").fetchone():
+                return None
             if connection.execute("SELECT 1 FROM commit_proposals WHERE status = 'PREPARED'").fetchone():
                 return None
             row = connection.execute(

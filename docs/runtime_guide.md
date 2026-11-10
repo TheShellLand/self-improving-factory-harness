@@ -43,7 +43,8 @@ The image includes Python, Git, Bash, and the application dependencies. Its
 default command starts the API. A host orchestrator needs Docker CLI access and
 access to the Docker daemon; child containers do not receive the Docker socket.
 The image does not bundle pi. A host RPC client is available; see
-[pi client](pi_client.md). Docker RPC integration remains unfinished.
+[pi client](pi_client.md). The separate [Docker RPC client](docker_rpc.md) has
+offline lifecycle verification; container inference and production recovery remain pending.
 
 ## Verification
 
@@ -68,9 +69,12 @@ budget, runs with networking disabled, and returns nonzero on protocol failure.
 The container is removed on exit. Docker image startup/pull time is outside the
 child deadline. `SIFH_AGENT_IMAGE` selects the image for both helpers.
 
-These checks do not establish model execution or host Docker RPC integration.
-The host must still implement credential forwarding, streaming,
-timeouts, and cancellation. The existing `run.sh` and `test.sh` helpers target
+These checks do not establish model execution. Check the host Docker RPC transport
+and its timeout/cancellation cleanup with
+`PYTHONPATH=. python -m scripts.check_docker_rpc /path/to/new-evidence --lifecycle`.
+This retains an isolated vault and JSON evidence and requires verified STOPPED
+outcomes. See the Docker RPC guide for credential forwarding and output limits.
+The existing `run.sh` and `test.sh` helpers target
 the API/development image, not this agent image.
 
 Using the configured Python interpreter:

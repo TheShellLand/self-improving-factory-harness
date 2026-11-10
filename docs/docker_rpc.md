@@ -1,8 +1,9 @@
 # Docker RPC lifecycle acceptance contract
 
-This contract defines the remaining Phase 9 transport milestone. The agent image
-and offline smoke helper exist; the production transport described here remains
-unimplemented. See [runtime setup](runtime_guide.md) for existing helpers and
+This contract defines the Phase 9 transport milestone. `DockerRpcClient` implements
+the text-only transport and has real offline lifecycle evidence. The full failure
+matrix, production recovery integration, and container inference remain pending.
+See [runtime setup](runtime_guide.md) for existing helpers and
 [pi RPC semantics](pi_client.md) for the supported host protocol.
 
 ## Ownership and isolation
@@ -88,3 +89,33 @@ Finally run one submitted issue with retained events and a validated final resul
 without code promotion. Record source revision, image ID, session ID, outcomes,
 and cleanup verification. Mocked tests and offline get_state alone do not satisfy
 this live milestone.
+
+## Current implementation
+
+Use `DockerRpcRunner(vault, DockerRpcConfig(...))` as the coordinator runner.
+It constructs a single-use client for each claimed session and persists pi events
+through `PiRunner`. No repository or Docker socket is mounted. The configured
+image must already exist. Network defaults to `none`; select an appropriate
+network explicitly for inference. `credential_names=("PROVIDER_API_KEY",)` forwards
+only those variables to the child, with exact values retrieved inside the config.
+Host pi configuration and stored authentication are not forwarded.
+
+The inherited record/event/time limits apply; `max_output_bytes` defaults to
+16 MiB of stdout per operation. All protocol overflows abort. Stderr is drained
+with zero retention. Cleanup records the observed running/exit state when inspect
+succeeds, removes the child, and requires successful absence inspection. A confirmed
+create plus proven absence permits STOPPED. Failed/interrupted creation or uncertain
+cleanup records UNCERTAIN and raises `ExecutionUncertain`, preserving the
+coordinator's RUNNING claim. Claims also inspect the durable Docker table so an
+incorrectly finalized session cannot release admission. There is no automatic
+uncertainty-clearing API; production authorized stop/recovery integration is pending.
+
+After building the agent, run:
+
+```sh
+PYTHONPATH=. python -m scripts.check_docker_rpc /path/to/new-evidence --lifecycle
+```
+
+This performs real offline RPC, then exercises timeout and cancellation by
+deliberately stalling the host after successful RPC, and verifies STOPPED for each
+child. It saves a separate vault and evidence export. It never invokes a model.

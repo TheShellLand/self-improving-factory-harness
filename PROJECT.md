@@ -194,7 +194,7 @@ API leaves deduplication to its caller; the coordinator uses session-scoped refl
 - [x] Test the flow using a deterministic runner, real temporary SQLite, and real
   temporary Git, including failure and missing-gatekeeper behavior.
 - [x] Connect the pi runner and model configuration (Phase 8); live issue verification remains below.
-- [ ] Add durable scheduling and production recovery (Phases 11 and 14).
+- [x] Add durable scheduling and production recovery (Phases 11 and 14).
 - [ ] Connect human controls and demonstrate a live browser-operated workflow (Phase 13).
 
 Evidence: `tests/test_coordinator.py`. The coordinator is a library, not an
@@ -403,7 +403,7 @@ Depends on Phases 8–10 and Phase 14's execution-stop/recovery support.
 - [x] Route explicit retries through existing recovery rules.
 - [x] Test restart during execution and Git proposal handling without silently
   duplicating work.
-- [ ] Verify pause, shutdown, reconciliation, and retry with retained audit history.
+- [x] Verify pause, shutdown, reconciliation, and retry with retained audit history.
 
 `Scheduler` holds an exclusive host fence and supplies its durable ownership
 version to the coordinator's atomic claim. Fresh state defaults to PAUSED;
@@ -413,7 +413,15 @@ Nine scheduler tests cover competing owners/admissions, selection, pause,
 stale control versions, audit rollback, interrupted restart with explicit
 recovery/retry, PREPARED and post-commit crash reconciliation, uncertain-child
 blocking and graceful/deadline shutdown. A real-container
-demonstration remains required for the final verification task.
+demonstration through `scripts.check_scheduler` passed on 2026-11-14, retaining
+four attempts in `/tmp/sifh-real-scheduler-20261114/{vault.db,evidence.json}`.
+It verified sequential real RPC, pause/resume, grace-expiry shutdown, interrupted
+session `01fb8d1a-5614-4667-9297-3a0a737d659c`, authenticated stop reconciliation,
+explicit retry and retained PAUSED state. One host-authored source fixture passed
+isolated checks and produced linked commit
+`72eb5ba851b807e04da6f6cc43a83554a2034560`. All child IDs were proven absent on
+their recorded daemon; protected execution intervals did not overlap. This is
+offline lifecycle verification, not model inference or browser operation.
 
 ### Phase 12 — Reflection with measurable results
 

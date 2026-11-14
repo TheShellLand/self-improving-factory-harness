@@ -1,6 +1,6 @@
 # Durable scheduling acceptance contract
 
-Status: durable scheduler implemented; real-container demonstration pending.
+Status: durable scheduler implemented and real-container lifecycle demonstrated.
 The scheduler performs no automatic retries. Production scheduling depends on the
 [Docker lifecycle](docker_rpc.md), [verified promotion](proposal_verification.md),
 and [recovery](recovery.md) boundaries.
@@ -106,3 +106,11 @@ the service's host entry points; browser/API integration is tracked in Phase 13.
 and `SIFH_SHUTDOWN_CLEANUP` to 30. Values must be finite and positive. Status
 reports desired mode, current owner/version, active sessions and independent
 blocking reasons. Ownership and control changes are audited transactionally.
+
+Run `PYTHONPATH=. python -m scripts.check_scheduler /tmp/new-scheduler-evidence`
+after building both documented images. The helper uses real offline pi RPC,
+host-authored structured fixture results and real isolated source checks. It
+retains four attempts, one linked verified commit, shutdown/recovery/retry audits,
+and confirms all child IDs are absent and protected execution intervals do not
+overlap. It does not invoke inference. The retained vault is suitable for
+inspection without changing the development checkout or application vault.

@@ -90,3 +90,18 @@ plus daemon unavailability leaving the session blocked. Retain inspection eviden
 and prove no subsequent claim overlaps the interrupted attempt. Inspect automonisaur
 for reusable process and Docker facilities before implementation; bounded lifecycle
 and client/config conventions continue to apply.
+
+Run the real offline cancellation/recovery check against a new evidence directory:
+
+```sh
+PYTHONPATH=. python -m scripts.check_execution_stop /tmp/sifh-stop-evidence
+```
+
+It requires the built `sifh_agent` image and development dependencies for ASGI
+requests. It performs real Docker RPC, cancels the protected execution, proves
+child removal, rejects unauthenticated recovery, and tests an unreachable daemon
+without releasing admission. Environment-only ephemeral credentials then authorize
+reconciliation and explicit retry. The isolated vault and JSON evidence retain
+identities, stop decisions and audit history without credentials. HTTP transport
+is ASGI in this helper; the separate TLS check and future browser demonstration
+cover their respective boundaries.

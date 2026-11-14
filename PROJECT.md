@@ -498,7 +498,7 @@ Build required pieces alongside Phases 9–13, before unattended deployment.
   containers have stopped.
 - [x] Connect the verifier and authorization to the existing recovery service.
 - [x] Reject unauthorized mutations and prevent recovery when worker state is uncertain.
-- [ ] Demonstrate authorized reconciliation of an interrupted attempt with an audit trail.
+- [x] Demonstrate authorized reconciliation of an interrupted attempt with an audit trail.
 - [x] Document current API deployment configuration and startup blockers in
   `docs/deployment.md`.
 - [x] Resolve the documented API startup blocker and verify deployment from a fresh image.
@@ -534,6 +534,13 @@ It never kills work during inspection. Recovery retains proof atomically with
 its transitions; legacy evidence-free attempts remain blocked. Seven new tests
 cover active ownership, uncertain launches, boot/PID/permission mismatch,
 incomplete inventories, daemon/name reuse and explicit retry. All 207 tests pass.
+
+The real Docker cancellation check retained session
+`495cc584-91c7-4bbb-83b3-d437d01824d5` under
+`/tmp/sifh-execution-stop-cancellation-20261114`: authenticated ASGI requests
+rejected anonymous recovery (401) and an unreachable daemon (409), then recorded
+verified reconciliation and explicit retry (200 each). This verifies real child
+termination and the API authorization boundary; browser operation is still pending.
 
 ## Verification and next work
 

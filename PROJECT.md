@@ -303,7 +303,7 @@ and custom host pi model configuration is deliberately not mounted into children
 
 Depends on Phases 8–9.
 
-- [ ] Apply proposals to isolated checkouts of their recorded base revisions.
+- [x] Apply proposals to isolated checkouts of their recorded base revisions.
 - [ ] Run host-selected checks in a sandbox.
 - [ ] Store content hashes, base revision, check results, and session linkage.
 - [ ] Allow only the exact verified proposal through the gatekeeper; reverify
@@ -315,6 +315,15 @@ Depends on Phases 8–9.
   the gatekeeper.
 
 An agent's success flag alone does not establish that its source changes work.
+
+`ProposalCheckoutClient` captures the gatekeeper's validated proposal and creates
+an independent clone at that exact base, with no hardlinks or shared Git metadata.
+Host Git hooks, global configuration, and system attributes are disabled during
+materialization. Four tests in `tests/test_proposal_verification.py` verify exact
+replacement bytes, stale/altered rejection, unsafe paths, required check policy,
+cleanup, and unchanged parent files, HEAD and index. Gatekeeper dirty inspection
+uses read-only status rather than Git diff's index-stat refresh. Container checks
+and enforced promotion remain below as separate tasks.
 
 ### Phase 11 — Continuous task processing
 

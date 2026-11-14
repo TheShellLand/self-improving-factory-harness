@@ -22,6 +22,7 @@ while reusing the existing config/environment convention.
 | Docker lifecycle | No Docker client; `subprocessWrapper.Run` has no communicate timeout | `DockerClient` retains argv execution, timeout cleanup, and status tracking |
 | Docker bidirectional RPC | Re-inspected installed `subprocessWrapper/run.py`; blocking `communicate()` has no deadlines or streaming exchange | `DockerRpcClient` reuses `PiClient` settlement/result validation and config conventions, with bounded asyncio Docker pipes and durable vault blockers |
 | Git proposals and recovery evidence | No Git client in the inspected revision | `GitClient` retains validation, rollback, and recovery checks |
+| Isolated proposal checkout | Installed subprocess `Run` has no isolated Git checkout API; no upstream Git client exists | Reuse `GitClient` path validation and GitPython to make independent clones, disabling global hooks/filters and preserving the parent index |
 | Model and HTTP integrations | Existing clients include Ollama and Requests | Revisit when implementing a real provider; no unused clients added |
 | Reflection analysis | Re-inspected `OllamaClient.chat`; it is provider-specific and does not retain pi RPC settlement or exact-session events | Reuse bounded `PiClient`, `PiEventRecorder`, and `StrategyProposal` in `PiReflectionClient` rather than add a second inference transport |
 | Signal identifiers | `uuidWrapper.Uuid.hex` generates UUID1 | Retain random UUID4 identifiers |

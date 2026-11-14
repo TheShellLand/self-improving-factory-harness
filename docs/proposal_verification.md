@@ -1,7 +1,8 @@
 # Proposal verification and promotion acceptance contract
 
-This contract specifies Phase 10. Verification and enforced promotion are not
-implemented yet. Follow the [runtime guide](runtime_guide.md) for setup and the
+This contract specifies Phase 10. Independent proposal checkout preparation is
+implemented; container checks and enforced promotion are tracked separately in
+PROJECT.md. Follow the [runtime guide](runtime_guide.md) for setup and the
 [Docker lifecycle contract](docker_rpc.md) for bounded execution and recovery.
 
 ## Host-owned inputs

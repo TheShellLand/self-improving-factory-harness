@@ -31,7 +31,7 @@ class GitClient:
     def _validate(self, message, file_changes):
         if not isinstance(message, str) or not message.strip():
             raise ValueError("A nonempty commit message is required")
-        if self.repo.is_dirty(untracked_files=True):
+        if self.is_dirty():
             raise ValueError("The repository must be clean before applying a proposal")
         changes = {}
         for change in file_changes:
@@ -106,6 +106,11 @@ class GitClient:
     def get_last_commit(self):
         return self.repo.head.commit.hexsha if self.repo.head.is_valid() else None
 
+    def is_dirty(self):
+        """Inspect without Git diff's index-stat refresh or external diff drivers."""
+        with self.repo.git.custom_environment(GIT_OPTIONAL_LOCKS="0"):
+            return bool(self.repo.git.status("--porcelain", "--untracked-files=all"))
+
     def proposal_snapshot(self, message, file_changes):
         """Capture recovery evidence without persisting proposed source contents."""
         return {
@@ -127,7 +132,7 @@ class GitClient:
         head_ref = None if self.repo.head.is_detached else self.repo.head.reference.path
         if snapshot["repository"] != str(self.root) or snapshot["head_ref"] != head_ref:
             raise ValueError("Recovery repository or branch does not match the proposal")
-        if self.repo.is_dirty(untracked_files=True):
+        if self.is_dirty():
             raise ValueError("Recovery requires a clean checkout")
         before = snapshot["before_sha"]
         if commit_sha is None:

@@ -44,6 +44,7 @@ while reusing the existing config/environment convention.
 | Text goal iterations | Installed integrations and `subprocessWrapper.Run` provide no host requirement verification loop | Reuse `ExecutionOutcome` and vault signals in `TextGoalRunner`, with bounded asyncio execution |
 | Durable goal state | Installed integrations have no SQLite goal store; `Json.dumps_dict` stringifies nested values | Reuse `DatabaseClient` transactions and `Vault._record` for atomic versioned progress and audit writes |
 | Proposal content evidence | `cryptography.hashing.Hashlib` provides MD5 | Retain SHA-256 content hashes |
+| Verification evidence | Re-inspected `Json.dumps_dict`; it coerces typed values to strings, and upstream has no SQLite client | Reuse `DatabaseClient`, strict JSON, SHA-256 and append-only SQLite records to bind exact proposals, policy, results and sessions |
 
 Before creating code, inspect the installed upstream revision for a matching
 function or class. Reuse suitable implementations directly and add an entry here

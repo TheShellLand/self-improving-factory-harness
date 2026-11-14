@@ -7,11 +7,11 @@ from pathlib import Path
 from core.check_sandbox import SandboxCheckClient
 from core.database import DatabaseClient
 from core.gatekeeper import GitClient
-from core.proposal_verification import ProposalCheckoutClient, ProposalVerificationConfig
+from core.proposal_verification import ProposalCheckoutClient, ProposalVerificationConfig, ProposalVerificationClient
 from core.vault import Vault
 
 
-async def check(directory):
+async def check(directory, evidence=False):
     root = Path(directory).resolve()
     root.mkdir(parents=True, exist_ok=False)
     db = root / "vault.db"
@@ -44,6 +44,7 @@ async def check(directory):
         ["python", "-c", "print('x' * 4096)"],
     ])
     results = []
+    verification_id = None
     try:
         with source.materialize(snapshot, changes) as checkout:
             client = SandboxCheckClient(vault, policy)
@@ -55,6 +56,11 @@ async def check(directory):
             raise RuntimeError("Timeout or output limit was not enforced")
         if not all(r["cleanup"] for r in results):
             raise RuntimeError("Sandbox termination was not verified")
+        if evidence:
+            verification = ProposalVerificationClient(vault, git, ProposalVerificationConfig(
+                checks=[policy.checks[0]], timeout=5, max_output_bytes=1024))
+            verification_id = await verification.verify(session, snapshot["message"], changes)
+            verification.require_accepted(verification_id, session, snapshot["message"], changes)
         if (git.get_last_commit() != snapshot["before_sha"] or
                 (git.root / "value.txt").read_text() != "baseline" or
                 Path(git.repo.index.path).read_bytes() != index):
@@ -62,12 +68,15 @@ async def check(directory):
         vault.finish(session, True, "Isolation and rejection paths verified")
     finally:
         (root / "evidence.json").write_text(json.dumps({"session_id": session, "snapshot": snapshot,
-            "policy": policy.policy(), "results": results}, indent=2), encoding="utf-8")
+            "policy": policy.policy(), "results": results, "verification_id": verification_id}, indent=2), encoding="utf-8")
         git.repo.close()
-    print(json.dumps({"session_id": session, "directory": str(root), "checks": len(results)}))
+    print(json.dumps({"session_id": session, "directory": str(root), "checks": len(results),
+                      "verification_id": verification_id}))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", help="New directory for disposable repositories and evidence")
-    asyncio.run(check(parser.parse_args().directory))
+    parser.add_argument("--evidence", action="store_true", help="Also persist and validate accepted verification evidence")
+    args = parser.parse_args()
+    asyncio.run(check(args.directory, args.evidence))

@@ -3,10 +3,13 @@ from contextlib import contextmanager
 from copy import deepcopy
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
 import tempfile
+import time
+from uuid import uuid4
 
 import git
 
@@ -104,3 +107,104 @@ class ProposalCheckoutClient:
                 yield root
             finally:
                 repo.close()
+
+
+class ProposalVerificationClient:
+    def __init__(self, vault, gatekeeper, config, *, sandbox=None):
+        from core.check_sandbox import SandboxCheckClient
+        self.vault, self.config = vault, config
+        self.checkout = ProposalCheckoutClient(gatekeeper)
+        self.sandbox = sandbox if sandbox is not None else SandboxCheckClient(vault, config)
+
+    def inspect(self, verification_id):
+        from core.strategy import StrategyProposal
+        with self.vault.database.connect() as connection:
+            row = connection.execute("SELECT * FROM proposal_verifications WHERE verification_id = ?",
+                                     (verification_id,)).fetchone()
+        if row is None:
+            raise ValueError("Verification evidence is missing")
+        record = json.loads(row["evidence"], object_pairs_hook=StrategyProposal.unique_object)
+        if (self.checkout.digest(record) != row["evidence_hash"] or record["verification_id"] != row["verification_id"]
+                or record["session_id"] != row["session_id"]
+                or self.checkout.digest(record["snapshot"]) != row["manifest_hash"]):
+            raise ValueError("Verification evidence failed integrity validation")
+        return record
+
+    def _passed(self, record):
+        checks = record["checks"]
+        policy = record["policy"]
+        if len(checks) != len(policy["checks"]) or not checks:
+            return False
+        if len({result.get("run_id") for result in checks}) != len(checks):
+            return False
+        for expected, result in zip(policy["checks"], checks):
+            if (list(expected) != result.get("argv") or result.get("cleanup") is not True
+                    or result.get("decision") != "ACCEPTED" or type(result.get("exit_code")) is not int
+                    or result["exit_code"] != 0 or result.get("failure") or result.get("output_truncated")
+                    or not isinstance(result.get("image_id"), str)
+                    or not re.fullmatch(r"sha256:[0-9a-f]{64}", result["image_id"])
+                    or not isinstance(result.get("output"), str)
+                    or not all(isinstance(result.get(key), str) and result[key]
+                               for key in ("container_id", "container_name"))):
+                return False
+            times = [result.get(key) for key in ("started_at", "ended_at")]
+            if any(type(value) not in (int, float) or not math.isfinite(value) or value <= 0 for value in times):
+                return False
+            if times[1] < times[0]:
+                return False
+            with self.vault.database.connect() as connection:
+                run = connection.execute("SELECT session_id, phase FROM check_runs WHERE run_id = ?",
+                                         (result["run_id"],)).fetchone()
+            if run is None or tuple(run) != (record["session_id"], "STOPPED"):
+                return False
+        return len({result["image_id"] for result in checks}) == 1
+
+    async def verify(self, session_id, message, changes):
+        from core.signals import SignalPulse
+        changes = deepcopy(changes)
+        snapshot = self.checkout.capture(message, changes)
+        policy = deepcopy(self.config.policy())
+        with self.vault.database.connect() as connection:
+            session = connection.execute("SELECT r.issue_id FROM issue_runs r JOIN agent_sessions s USING(session_id) "
+                                         "WHERE session_id = ? AND s.status = 'RUNNING'", (session_id,)).fetchone()
+            if session is None:
+                raise ValueError("Verification requires a running claimed session")
+            if connection.execute("SELECT 1 FROM commit_proposals WHERE status = 'PREPARED'").fetchone():
+                raise ValueError("Resolve pending Git work before verification")
+        record = {"schema": 1, "verification_id": str(uuid4()), "session_id": session_id,
+                  "issue_id": session[0], "snapshot": snapshot, "policy": policy,
+                  "started_at": time.time(), "checks": [], "decision": "REJECTED"}
+        try:
+            with self.checkout.materialize(snapshot, changes) as root:
+                for command in policy["checks"]:
+                    record["checks"].append(await self.sandbox.run(session_id, root, command))
+            if (self.checkout.digest(self.config.policy()) != self.checkout.digest(policy)
+                    or self.checkout.capture(message, changes) != snapshot):
+                raise ValueError("Proposal or policy changed during verification")
+            if self._passed(record):
+                record["decision"] = "ACCEPTED"
+        except BaseException as error:
+            record["failure"] = type(error).__name__
+            raise
+        finally:
+            record["ended_at"] = time.time()
+            with self.vault.database.connect() as connection:
+                connection.execute("BEGIN IMMEDIATE")
+                connection.execute("INSERT INTO proposal_verifications VALUES (?, ?, ?, ?, ?)",
+                    (record["verification_id"], session_id, self.checkout.digest(snapshot), self.checkout.digest(record),
+                     json.dumps(record, allow_nan=False)))
+                self.vault._record(connection, SignalPulse(source_agent="proposal-verification", action_type="RESULT",
+                    payload={"verification_id": record["verification_id"], "session_id": session_id,
+                             "issue_id": record["issue_id"], "decision": record["decision"],
+                             "manifest_hash": self.checkout.digest(snapshot)}))
+        return record["verification_id"]
+
+    def require_accepted(self, verification_id, session_id, message, changes):
+        record = self.inspect(verification_id)
+        snapshot = self.checkout.capture(message, changes)
+        if (record["decision"] != "ACCEPTED" or record["session_id"] != session_id
+                or self.checkout.digest(record["snapshot"]) != self.checkout.digest(snapshot)
+                or self.checkout.digest(record["policy"]) != self.checkout.digest(self.config.policy())
+                or not self._passed(record)):
+            raise ValueError("Exact proposal, session and current policy require accepted verification")
+        return deepcopy(record)

@@ -305,7 +305,7 @@ Depends on Phases 8–9.
 
 - [x] Apply proposals to isolated checkouts of their recorded base revisions.
 - [x] Run host-selected checks in a sandbox.
-- [ ] Store content hashes, base revision, check results, and session linkage.
+- [x] Store content hashes, base revision, check results, and session linkage.
 - [ ] Allow only the exact verified proposal through the gatekeeper; reverify
   when the base revision or proposal changes.
 - [ ] Demonstrate a passing proposal producing a commit with linked evidence.
@@ -333,8 +333,18 @@ source isolation, rejection, cancellation and durable uncertain-termination bloc
 isolation/pass, nonzero exit, timeout and output overflow. Session
 `f8ebdf15-7f0d-460a-8576-27cec4325e87` and evidence are retained in
 `/tmp/sifh-sandbox-20261114/{vault.db,evidence.json}`. Parent HEAD, file bytes and
-index remained unchanged; all containers were proven absent. Exact verification
-evidence binding and gatekeeper enforcement remain pending.
+index remained unchanged; all containers were proven absent. Gatekeeper
+enforcement remains pending.
+
+`ProposalVerificationClient` now binds immutable evidence to the exact proposal,
+session, issue, required check policy, resolved image and proven-stopped check
+runs. SQLite triggers prevent updates/deletions; evidence and its audit signal are
+written atomically. Five evidence tests cover exact binding, rejected/missing
+results, stale bases/policies, cancellation, immutable records and audit rollback.
+The real-container helper with `--evidence` accepted verification
+`03f44376-614c-480c-a5c3-d4637ca46e4a` for session
+`9c35b910-d77d-4d90-bc4f-6a3e49f99e2a`, retained under
+`/tmp/sifh-verification-evidence-20261114`. Gatekeeper enforcement is the next task.
 
 ### Phase 11 — Continuous task processing
 

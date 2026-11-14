@@ -108,3 +108,24 @@ It verifies unprivileged execution, absent parent Git credentials/socket, and
 unchanged parent files/HEAD/index; also exercises nonzero checks, deadlines and
 output overflow. The isolated vault and evidence survive failures. Passing this
 helper establishes sandbox behavior, not enforced source promotion.
+
+## Immutable verification records
+
+`ProposalVerificationClient(vault, gatekeeper, config).verify(session_id, message,
+changes)` materializes a captured proposal and runs all required host checks.
+It persists an immutable record and an audit signal in one SQLite transaction,
+including failed and cancelled attempts. A missing result, nonzero exit, malformed
+timing/image identity, repeated run ID, missing stopped-run linkage, output
+overflow, changed policy or changed base cannot yield acceptance. All checks
+must use the same resolved image. Image IDs identify the exact dependency image;
+acquisition remains a separate host setup step.
+
+`inspect(verification_id)` verifies record integrity without changing it.
+`require_accepted(verification_id, session_id, message, changes)` also checks the
+current clean base and complete proposal/policy hashes against the saved evidence.
+SQLite triggers reject evidence updates and deletions. These hashes establish
+integrity within the host-owned vault, not authority to replace that vault.
+
+Use `scripts.check_proposal_sandbox /path/to/new-evidence --evidence` to repeat the
+real isolation demonstration and persist one accepted verification using a
+fresh passing check. Promotion enforcement is tracked separately in PROJECT.md.

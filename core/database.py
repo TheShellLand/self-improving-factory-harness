@@ -63,6 +63,13 @@ class DatabaseClient:
             connection.execute("CREATE TABLE IF NOT EXISTS check_runs ("
                                "run_id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES agent_sessions(session_id), "
                                "container_name TEXT UNIQUE NOT NULL, phase TEXT NOT NULL)")
+            connection.execute("CREATE TABLE IF NOT EXISTS proposal_verifications ("
+                               "verification_id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES agent_sessions(session_id), "
+                               "manifest_hash TEXT NOT NULL, evidence_hash TEXT NOT NULL, evidence TEXT NOT NULL)")
+            for operation in ("UPDATE", "DELETE"):
+                connection.execute(f"CREATE TRIGGER IF NOT EXISTS immutable_verification_{operation.lower()} "
+                                   f"BEFORE {operation} ON proposal_verifications BEGIN "
+                                   "SELECT RAISE(ABORT, 'Verification evidence is immutable'); END")
             connection.execute("CREATE TABLE IF NOT EXISTS strategy_snapshots ("
                                "version INTEGER PRIMARY KEY, operation_id TEXT UNIQUE NOT NULL, "
                                "previous_version INTEGER REFERENCES strategy_snapshots(version), "

@@ -148,5 +148,9 @@ commit is checked against captured source evidence before recording APPLIED; a
 mismatch leaves PREPARED unresolved for inspection. Recovery validates accepted
 verification linkage and the actual commit without reapplying source changes.
 
-Tests with injected checks demonstrate enforcement and crash handling. Real
-container source-promotion evidence is recorded separately in PROJECT.md.
+Tests with injected checks demonstrate enforcement and crash handling. Add
+`--promote` to the offline helper to run a fresh passing container check and
+produce a commit in its disposable parent repository. The helper verifies exact
+APPLIED linkage, a new commit hash and the proposed file bytes. It first proves
+that checks alone leave the parent files, HEAD and index unchanged. The real
+successful demonstration and retained identities are recorded in PROJECT.md.

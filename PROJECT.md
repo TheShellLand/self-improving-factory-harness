@@ -313,7 +313,7 @@ Depends on Phases 8–9.
 - [x] Store content hashes, base revision, check results, and session linkage.
 - [x] Allow only the exact verified proposal through the gatekeeper; reverify
   when the base revision or proposal changes.
-- [ ] Demonstrate a passing proposal producing a commit with linked evidence.
+- [x] Demonstrate a passing proposal producing a commit with linked evidence.
 - [ ] Verify that failing checks, timeouts, and stale or altered proposals leave
   the parent checkout unchanged.
 - [ ] Verify that check execution cannot write to the parent checkout or bypass
@@ -361,7 +361,15 @@ verified linkage before reconciliation. Seven promotion tests cover default
 refusal, exact commits, altered/missing/stale evidence, competing promotion,
 crash recovery, forged linkage and coordinator integration. Legacy crash/lifecycle
 fixtures explicitly opt into `allow_unverified=True`; deployment must not use it.
-Real-container passing promotion remains the next demonstration.
+Real-container passing promotion succeeded on 2026-11-14 through
+`scripts.check_proposal_sandbox --promote`: session
+`f8608378-bb22-4d8c-98f8-8debc2c2f913`, verification
+`60ae4ebd-0e5f-4a9c-acf0-f70f449f56a2`, proposal
+`87bdc7ad-a7ce-444c-bc57-5af375feecdf`, and commit
+`ba5c4bdeb68e07b3587df1f51069fc6f5da517e0`. The disposable parent remained
+unchanged during checks, then received only the exact verified replacement via
+the gatekeeper. SQLite links the APPLIED commit to its accepted evidence and
+session. Artifacts remain under `/tmp/sifh-verified-promotion-20261114`.
 
 ### Phase 11 — Continuous task processing
 

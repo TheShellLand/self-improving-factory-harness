@@ -304,7 +304,7 @@ and custom host pi model configuration is deliberately not mounted into children
 Depends on Phases 8–9.
 
 - [x] Apply proposals to isolated checkouts of their recorded base revisions.
-- [ ] Run host-selected checks in a sandbox.
+- [x] Run host-selected checks in a sandbox.
 - [ ] Store content hashes, base revision, check results, and session linkage.
 - [ ] Allow only the exact verified proposal through the gatekeeper; reverify
   when the base revision or proposal changes.
@@ -324,6 +324,17 @@ replacement bytes, stale/altered rejection, unsafe paths, required check policy,
 cleanup, and unchanged parent files, HEAD and index. Gatekeeper dirty inspection
 uses read-only status rather than Git diff's index-stat refresh. Container checks
 and enforced promotion remain below as separate tasks.
+
+`SandboxCheckClient` copies bounded regular-file archives into fresh containers,
+with UID/GID 65534, no network or host mounts, no forwarded credentials, and
+CPU/memory/PID/output/deadline limits. Five sandbox tests verify policy enforcement,
+source isolation, rejection, cancellation and durable uncertain-termination blockers.
+`scripts.check_proposal_sandbox` passed four real-container checks on 2026-11-14:
+isolation/pass, nonzero exit, timeout and output overflow. Session
+`f8ebdf15-7f0d-460a-8576-27cec4325e87` and evidence are retained in
+`/tmp/sifh-sandbox-20261114/{vault.db,evidence.json}`. Parent HEAD, file bytes and
+index remained unchanged; all containers were proven absent. Exact verification
+evidence binding and gatekeeper enforcement remain pending.
 
 ### Phase 11 — Continuous task processing
 

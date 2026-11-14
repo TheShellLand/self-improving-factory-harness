@@ -80,3 +80,31 @@ parent checkout or access its Git credentials or Docker socket. Retain container
 identity and termination evidence. Demonstrate one passing proposal producing a
 commit with linked verification and session records. Mocked execution alone does
 not complete Phase 10; update PROJECT.md only for the scope actually verified.
+
+## Host-selected container checks
+
+`ProposalVerificationConfig` requires a nonempty list of explicit argv checks and
+owns their policy version, image, execution/cleanup timeouts, source/output budgets
+and resource limits. `SandboxCheckClient(vault, config).run(session_id, checkout,
+command)` accepts only commands in that host policy. The source archive excludes
+Git metadata, rejects symbolic/special files, and bounds both file count and bytes.
+It is copied into a new container without mounting any host path. Containers run
+as UID/GID 65534 with networking disabled and without provider credentials.
+
+Each run persists identity before launch, records the resolved image ID, and
+records its exit status, bounded output, failure reason and termination proof.
+Protocol-independent output overflows abort rather than truncate and continue.
+No-create failures can be proven stopped; interrupted creation and uncertain
+cleanup retain an admission blocker. A successful Docker CLI exit alone is never
+accepted as termination proof.
+
+After `bash build.sh`, run the real offline demonstration:
+
+```sh
+PYTHONPATH=. python -m scripts.check_proposal_sandbox /path/to/new-evidence
+```
+
+It verifies unprivileged execution, absent parent Git credentials/socket, and
+unchanged parent files/HEAD/index; also exercises nonzero checks, deadlines and
+output overflow. The isolated vault and evidence survive failures. Passing this
+helper establishes sandbox behavior, not enforced source promotion.

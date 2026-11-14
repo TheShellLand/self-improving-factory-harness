@@ -64,6 +64,8 @@ class Vault:
                 return None
             if connection.execute("SELECT 1 FROM docker_rpc_runs WHERE phase != 'STOPPED'").fetchone():
                 return None
+            if connection.execute("SELECT 1 FROM check_runs WHERE phase != 'STOPPED'").fetchone():
+                return None
             if connection.execute("SELECT 1 FROM commit_proposals WHERE status = 'PREPARED'").fetchone():
                 return None
             from core.strategy_activation import StrategySnapshotClient

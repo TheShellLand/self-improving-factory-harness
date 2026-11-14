@@ -10,8 +10,8 @@ gatekeeper=gatekeeper)` using the same database and explicitly selected reposito
 as the coordinator. The synchronous verifier accepts a session ID and returns
 the boolean `True` only after confirming that its parent task and all associated
 child execution have permanently stopped. `False`, missing configuration, errors,
-or an uncertain result prevent recovery. Hold exclusive checkout access during
-proposal reconciliation. This callback is a trust boundary, not a heartbeat check.
+or an uncertain result prevent recovery. Proposal reconciliation holds the same
+repository lock as managed promotion. This callback is a trust boundary, not a heartbeat check.
 
 To enable HTTP mutations, pass that service to `create_app` as `recovery_service`
 and a synchronous `recovery_actor(request)` callback. The callback must authorize
@@ -62,9 +62,18 @@ checking these conditions.
 
 Every successful recovery mutation and its operator/reason event are committed
 together in SQLite. An audit insertion failure rolls back the state transition.
-The stop verifier and exclusive checkout requirement remain host responsibilities;
+The stop verifier and exclusion of unmanaged host writers remain host responsibilities;
 these checks do not establish a transaction across running processes, Git, and
 SQLite. Backup/restore and a production recovery UI are still pending.
+
+Managed repository operations use a shared POSIX lock in the common Git directory,
+with repository-before-database lock ordering. `SIFH_GIT_LOCK_TIMEOUT` defaults to
+10 seconds and must be finite and positive; `GitConfig(lock_timeout=...)` overrides
+it. Busy locks fail without changing source or resolving proposals. Keep this
+service-owned directory inaccessible to unrelated writers, and never delete or
+replace its `sifh-write.lock` file while services are active. Administrator shell
+commands must use `gatekeeper.exclusive()` or stop the services first. This lock
+coordinates managed writers; it is not a filesystem security boundary.
 
 ## Verification
 

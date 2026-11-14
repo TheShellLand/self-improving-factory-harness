@@ -69,6 +69,10 @@ class ProposalCheckoutClient:
                                          separators=(",", ":")).encode()).hexdigest()
 
     def capture(self, message, changes):
+        with self.gatekeeper.exclusive():
+            return self._capture_exclusive(message, changes)
+
+    def _capture_exclusive(self, message, changes):
         with self.gatekeeper.repo.git.custom_environment(GIT_OPTIONAL_LOCKS="0"):
             self.gatekeeper._validate(message, changes)
         snapshot = self.gatekeeper.proposal_snapshot(message, changes)

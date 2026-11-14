@@ -104,8 +104,9 @@ and pipeline outcomes are recorded as distinct RESULT signals.
 
 Use `GatekeeperVault` to apply file proposals. Open existing repositories by
 default; pass `create=True` explicitly for new repositories. Use temporary
-directories for tests. A clean checkout and exclusive caller access are required.
-Validation and rollback cover ordinary exceptions, not concurrent writers,
+directories for tests. A clean checkout and service-owned repository are required.
+Managed promotion and recovery share a bounded repository lock; exclude unrelated
+host writers. Validation and rollback cover ordinary exceptions, not unmanaged writers,
 process termination, or filesystem failure during recovery.
 
 CommitService records PREPARED before applying a proposal and APPLIED/FAILED

@@ -139,13 +139,18 @@ pi or Docker CLI.
   leave dirty, unrelated, ambiguous, or evidence-free proposals unresolved.
 - [x] Preserve successful commits if subsequent reflection fails.
 - [ ] Verify proposed code in isolation before promotion (Phase 10).
-- [ ] Protect application and recovery against concurrent filesystem writers.
+- [x] Protect application and recovery against concurrent managed filesystem writers using a shared bounded repository lock.
 - [ ] Connect production operator authorization and execution-stop adapters (Phase 14).
 
 Evidence: `tests/test_gatekeeper.py`, `tests/test_coordinator.py`, and
 `tests/test_recovery.py`, including crash injection, content mismatch, and no-op
 reconciliation. Git and SQLite are not one atomic transaction. The gatekeeper
-is not an OS sandbox; callers must provide exclusive checkout access.
+is not an OS sandbox; deployment ownership must exclude unmanaged writers.
+`CheckoutLockClient` serializes proposal capture, application (including PREPARED
+and outcome storage), and recovery inspection/transitions through a reentrant
+POSIX file lock in the common Git directory. Five lock tests cover competing
+threads/processes, bounded refusal, nested operations, symlink refusal, and
+recovery-versus-write races without changing parent files/index on refusal.
 
 ### Phase 5 — Human interface and audit API
 

@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 import git
 from core.config import GitConfig
+from core.checkout_lock import CheckoutLockClient
 
 logger = logging.getLogger(__name__)
 
@@ -12,8 +13,9 @@ logger = logging.getLogger(__name__)
 class GitClient:
     """Commit validated file replacements in a clean, exclusively owned checkout.
 
-    This is not a sandbox for executing untrusted code. Callers must serialize
-    access to the repository while a proposal is being applied.
+    Managed application and recovery serialize through a shared OS file lock.
+    Deployment ownership must exclude unrelated host writers. This is not a
+    sandbox for executing untrusted code.
     """
 
     def __init__(self, repo_path=None, *, create=False, config=None):
@@ -27,6 +29,10 @@ class GitClient:
                      else git.Repo(self.root, search_parent_directories=False))
         if self.repo.bare:
             raise ValueError("A working tree is required")
+        self._writer_lock = CheckoutLockClient(self.repo.common_dir, self.config)
+
+    def exclusive(self):
+        return self._writer_lock.hold()
 
     def _validate(self, message, file_changes):
         if not isinstance(message, str) or not message.strip():
@@ -64,6 +70,10 @@ class GitClient:
         return changes
 
     def execute_proposed_commit(self, message: str, file_changes: list[dict]) -> bool:
+        with self.exclusive():
+            return self._execute_proposed_commit(message, file_changes)
+
+    def _execute_proposed_commit(self, message, file_changes):
         """Apply a batch, restoring files and index if writing or committing fails."""
         originals = {}
         created_dirs = set()
@@ -124,6 +134,10 @@ class GitClient:
         }
 
     def verify_recovery(self, snapshot, commit_sha=None):
+        with self.exclusive():
+            return self._verify_recovery(snapshot, commit_sha)
+
+    def _verify_recovery(self, snapshot, commit_sha=None):
         """Read-only proof for an applied commit or an unchanged checkout.
 
         Requires exclusive checkout access and a stopped proposal owner. Never

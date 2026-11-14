@@ -114,9 +114,10 @@ class PiAgentConfig:
         return args
 
 class GitConfig:
-    def __init__(self, repo_path, create=False):
+    def __init__(self, repo_path, create=False, *, lock_timeout=None):
         self.repo_path = Path(repo_path).resolve()
         self.create = create
+        self.lock_timeout = PiAgentConfig._positive(lock_timeout, "SIFH_GIT_LOCK_TIMEOUT", 10)
 
 
 # Compatibility exports; runtime clients resolve settings on construction.

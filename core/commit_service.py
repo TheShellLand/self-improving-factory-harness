@@ -17,6 +17,10 @@ class CommitService:
         self.gatekeeper = gatekeeper
 
     def apply(self, session_id, message, file_changes):
+        with self.gatekeeper.exclusive():
+            return self._apply_exclusive(session_id, message, file_changes)
+
+    def _apply_exclusive(self, session_id, message, file_changes):
         proposal_id = str(uuid4())
         with self.database.connect() as connection:
             connection.execute("BEGIN IMMEDIATE")

@@ -41,6 +41,12 @@ class RecoveryService:
             "operation": operation, **details}))
 
     def resolve_proposal(self, proposal_id, *, actor, reason, commit_sha=None):
+        if self.gatekeeper is None:
+            raise RuntimeError("Recovery requires a configured gatekeeper")
+        with self.gatekeeper.exclusive():
+            return self._resolve_proposal_exclusive(proposal_id, actor=actor, reason=reason, commit_sha=commit_sha)
+
+    def _resolve_proposal_exclusive(self, proposal_id, *, actor, reason, commit_sha=None):
         """Resolve PREPARED only with saved evidence and a matching clean Git state."""
         if self.gatekeeper is None:
             raise RuntimeError("Recovery requires a configured gatekeeper")

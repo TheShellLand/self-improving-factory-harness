@@ -128,4 +128,25 @@ integrity within the host-owned vault, not authority to replace that vault.
 
 Use `scripts.check_proposal_sandbox /path/to/new-evidence --evidence` to repeat the
 real isolation demonstration and persist one accepted verification using a
-fresh passing check. Promotion enforcement is tracked separately in PROJECT.md.
+fresh passing check.
+
+## Enforced promotion
+
+Construct `CommitService(database_path, gatekeeper, verification=verification_client)`
+with the same gatekeeper instance and vault as the verification client. The
+coordinator awaits verification and passes the resulting host-owned ID to
+`apply(..., verification_id=...)`. The service refuses missing configuration or
+evidence by default. `allow_unverified=True` exists only for explicit legacy test
+fixtures; it is never enabled by environment or model configuration.
+
+While holding the repository lock, promotion revalidates the clean base, complete
+replacement manifest/message, session, policy and current resolved image ID. A
+retargeted image tag requires new verification. PREPARED intent, snapshot and
+immutable verification linkage are committed together before writes. Parent Git
+commit hooks are disabled so they cannot add unverified changes. The resulting
+commit is checked against captured source evidence before recording APPLIED; a
+mismatch leaves PREPARED unresolved for inspection. Recovery validates accepted
+verification linkage and the actual commit without reapplying source changes.
+
+Tests with injected checks demonstrate enforcement and crash handling. Real
+container source-promotion evidence is recorded separately in PROJECT.md.

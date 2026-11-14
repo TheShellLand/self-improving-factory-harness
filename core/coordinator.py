@@ -61,8 +61,10 @@ class Coordinator:
             if outcome.success and outcome.file_changes:
                 if self.commit_service is None:
                     raise RuntimeError("Code changes require the configured gatekeeper")
-                self.commit_service.apply(session_id, outcome.commit_message,
-                                          [change.model_dump() for change in outcome.file_changes])
+                changes = [change.model_dump() for change in outcome.file_changes]
+                verification_id = await self.commit_service.verify(session_id, outcome.commit_message, changes)
+                self.commit_service.apply(session_id, outcome.commit_message, changes,
+                                          verification_id=verification_id)
             reflection = self.evolution.reflect_session(issue, session_id)
             if inspect.isawaitable(reflection):
                 await reflection

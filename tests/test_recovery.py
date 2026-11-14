@@ -30,7 +30,8 @@ class TestRecovery(unittest.TestCase):
         with self.gatekeeper.repo.config_writer() as config:
             config.set_value("user", "name", "Test")
             config.set_value("user", "email", "test@example.invalid")
-        self.commits = CommitService(self.db, self.gatekeeper)
+        # These fixtures isolate legacy crash reconciliation; production defaults require checks.
+        self.commits = CommitService(self.db, self.gatekeeper, allow_unverified=True)
         self.recovery = RecoveryService(self.db, gatekeeper=self.gatekeeper,
                                         execution_stopped=lambda session: True)
         self.reason = {"actor": "operator", "reason": "Verified parent and child termination"}

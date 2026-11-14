@@ -70,6 +70,13 @@ class DatabaseClient:
                 connection.execute(f"CREATE TRIGGER IF NOT EXISTS immutable_verification_{operation.lower()} "
                                    f"BEFORE {operation} ON proposal_verifications BEGIN "
                                    "SELECT RAISE(ABORT, 'Verification evidence is immutable'); END")
+            connection.execute("CREATE TABLE IF NOT EXISTS proposal_verification_links ("
+                               "proposal_id TEXT PRIMARY KEY REFERENCES commit_proposals(proposal_id), "
+                               "verification_id TEXT UNIQUE NOT NULL REFERENCES proposal_verifications(verification_id))")
+            for operation in ("UPDATE", "DELETE"):
+                connection.execute(f"CREATE TRIGGER IF NOT EXISTS immutable_verification_link_{operation.lower()} "
+                                   f"BEFORE {operation} ON proposal_verification_links BEGIN "
+                                   "SELECT RAISE(ABORT, 'Verification linkage is immutable'); END")
             connection.execute("CREATE TABLE IF NOT EXISTS strategy_snapshots ("
                                "version INTEGER PRIMARY KEY, operation_id TEXT UNIQUE NOT NULL, "
                                "previous_version INTEGER REFERENCES strategy_snapshots(version), "

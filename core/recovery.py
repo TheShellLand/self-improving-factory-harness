@@ -61,7 +61,23 @@ class RecoveryService:
                                           (proposal_id,)).fetchone()
             if evidence is None:
                 raise ValueError("Legacy proposal has no recovery evidence; manual investigation required")
-            self.gatekeeper.verify_recovery(json.loads(evidence[0]), commit_sha)
+            snapshot = json.loads(evidence[0])
+            verification_id = snapshot.get("verification_id")
+            if verification_id is not None:
+                from core.proposal_verification import ProposalCheckoutClient
+                linked = connection.execute("SELECT v.* FROM proposal_verification_links l "
+                    "JOIN proposal_verifications v USING(verification_id) WHERE l.proposal_id = ?",
+                    (proposal_id,)).fetchone()
+                if linked is None or linked["verification_id"] != verification_id:
+                    raise ValueError("Verified proposal linkage is missing or mismatched")
+                accepted = json.loads(linked["evidence"])
+                expected = {key: value for key, value in snapshot.items() if key != "verification_id"}
+                if (ProposalCheckoutClient.digest(accepted) != linked["evidence_hash"]
+                        or ProposalCheckoutClient.digest(expected) != linked["manifest_hash"]
+                        or accepted["snapshot"] != expected or accepted["session_id"] != row["session_id"]
+                        or accepted["decision"] != "ACCEPTED"):
+                    raise ValueError("Verified proposal evidence does not match recovery")
+            self.gatekeeper.verify_recovery(snapshot, commit_sha)
             status = "APPLIED" if commit_sha else "FAILED"
             connection.execute("UPDATE commit_proposals SET status = ?, commit_sha = ?, error = ? WHERE proposal_id = ?",
                                (status, commit_sha, None if commit_sha else reason, proposal_id))

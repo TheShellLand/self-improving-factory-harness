@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import stat
+import subprocess
 import tarfile
 import tempfile
 import time
@@ -22,6 +23,15 @@ class SandboxCheckClient:
     def __init__(self, vault, config):
         self.vault, self.config = vault, config
         self.docker = DockerConfig(cleanup_timeout=config.cleanup_timeout)
+
+    def image_identity(self):
+        """Recheck the host's image selection immediately before promotion."""
+        result = subprocess.run(["docker", "image", "inspect", "--format", "{{.Id}}", self.config.image],
+            env=self.docker.environment(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            timeout=self.config.cleanup_timeout, check=False)
+        if result.returncode or len(result.stdout) > 256:
+            raise ValueError("The current check image cannot be verified")
+        return result.stdout.decode().strip()
 
     def archive(self, root, destination):
         """Copy regular files only; exclude all Git metadata and linked paths."""

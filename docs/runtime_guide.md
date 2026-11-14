@@ -110,7 +110,8 @@ host writers. Validation and rollback cover ordinary exceptions, not unmanaged w
 process termination, or filesystem failure during recovery.
 
 CommitService records PREPARED before applying a proposal and APPLIED/FAILED
-afterward. A remaining PREPARED record must be reconciled against Git; do not
+afterward. It requires configured isolated proposal verification by default; see
+[verified promotion](proposal_verification.md). A remaining PREPARED record must be reconciled against Git; do not
 retry it blindly. Cancellation leaves a RUNNING session to prevent overlapping
 work. The recovery service requires a host verifier that confirms both the parent
 task and child execution have stopped. Mutating recovery routes additionally

@@ -4,7 +4,7 @@ import sqlite3
 import time
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
 from core.database import DatabaseClient
@@ -13,7 +13,7 @@ from core.proposal_verification import ProposalVerificationClient, ProposalVerif
 from core.vault import Vault
 
 
-class VerificationEvidenceTests(unittest.IsolatedAsyncioTestCase):
+class VerificationFixture:
     def setUp(self):
         self.temp = TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -34,6 +34,7 @@ class VerificationEvidenceTests(unittest.IsolatedAsyncioTestCase):
         self.changes = [{"filename": "value.txt", "content": "after"}]
         self.config = ProposalVerificationConfig(checks=[["python", "-V"]])
         self.sandbox = AsyncMock()
+        self.sandbox.image_identity = Mock(return_value="sha256:" + "a" * 64)
         self.sandbox.run.side_effect = self.passed
         self.client = ProposalVerificationClient(self.vault, self.git, self.config, sandbox=self.sandbox)
 
@@ -48,6 +49,7 @@ class VerificationEvidenceTests(unittest.IsolatedAsyncioTestCase):
                 "container_id": "id-" + run_id, "container_name": "test-" + run_id,
                 "started_at": time.time(), "ended_at": time.time()}
 
+class VerificationEvidenceTests(VerificationFixture, unittest.IsolatedAsyncioTestCase):
     async def test_evidence_is_complete_immutable_and_bound_to_exact_request(self):
         index = Path(self.git.repo.index.path).read_bytes()
         identifier = await self.client.verify(self.session, "Proposed", self.changes)

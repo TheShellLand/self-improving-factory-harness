@@ -25,7 +25,8 @@ class TestCoordinator(unittest.IsolatedAsyncioTestCase):
         with self.gatekeeper.repo.config_writer() as writer:
             writer.set_value("user", "name", "Test")
             writer.set_value("user", "email", "test@example.invalid")
-        self.service = CommitService(self.db, self.gatekeeper)
+        # Foundational lifecycle fixtures explicitly exercise the legacy gatekeeper path.
+        self.service = CommitService(self.db, self.gatekeeper, allow_unverified=True)
         self.provider = Mock(return_value={"logic_description": "Learned", "prompt_weights": {"retry": 2}})
         self.evolution = EvolutionEngine(self.db, self.provider)
         self.loader = HotLoaderModule(self.db)

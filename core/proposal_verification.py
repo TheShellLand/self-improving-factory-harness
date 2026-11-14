@@ -209,6 +209,7 @@ class ProposalVerificationClient:
         if (record["decision"] != "ACCEPTED" or record["session_id"] != session_id
                 or self.checkout.digest(record["snapshot"]) != self.checkout.digest(snapshot)
                 or self.checkout.digest(record["policy"]) != self.checkout.digest(self.config.policy())
-                or not self._passed(record)):
+                or not self._passed(record)
+                or self.sandbox.image_identity() != record["checks"][0]["image_id"]):
             raise ValueError("Exact proposal, session and current policy require accepted verification")
         return deepcopy(record)

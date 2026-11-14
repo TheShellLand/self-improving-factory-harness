@@ -95,7 +95,7 @@ class GitClient:
             if changes:
                 self.repo.index.add([str(path.relative_to(self.root)) for path in changes])
                 if self.repo.is_dirty():
-                    self.repo.index.commit(message)
+                    self.repo.index.commit(message, skip_hooks=True)
             return True
         except Exception:
             logger.exception("Proposal failed")

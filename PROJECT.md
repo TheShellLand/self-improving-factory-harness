@@ -311,7 +311,7 @@ Depends on Phases 8–9.
 - [x] Apply proposals to isolated checkouts of their recorded base revisions.
 - [x] Run host-selected checks in a sandbox.
 - [x] Store content hashes, base revision, check results, and session linkage.
-- [ ] Allow only the exact verified proposal through the gatekeeper; reverify
+- [x] Allow only the exact verified proposal through the gatekeeper; reverify
   when the base revision or proposal changes.
 - [ ] Demonstrate a passing proposal producing a commit with linked evidence.
 - [ ] Verify that failing checks, timeouts, and stale or altered proposals leave
@@ -349,7 +349,19 @@ results, stale bases/policies, cancellation, immutable records and audit rollbac
 The real-container helper with `--evidence` accepted verification
 `03f44376-614c-480c-a5c3-d4637ca46e4a` for session
 `9c35b910-d77d-4d90-bc4f-6a3e49f99e2a`, retained under
-`/tmp/sifh-verification-evidence-20261114`. Gatekeeper enforcement is the next task.
+`/tmp/sifh-verification-evidence-20261114`.
+
+`CommitService` now requires isolated verification by default. The coordinator
+obtains it before promotion; the service rechecks exact source, base, session,
+policy and current image identity while holding the repository lock, before
+PREPARED intent or file writes. Immutable links connect accepted verification to
+proposals and commit outcomes. Parent commit hooks are disabled, and the actual
+commit must match captured evidence before APPLIED is recorded. Recovery validates
+verified linkage before reconciliation. Seven promotion tests cover default
+refusal, exact commits, altered/missing/stale evidence, competing promotion,
+crash recovery, forged linkage and coordinator integration. Legacy crash/lifecycle
+fixtures explicitly opt into `allow_unverified=True`; deployment must not use it.
+Real-container passing promotion remains the next demonstration.
 
 ### Phase 11 — Continuous task processing
 

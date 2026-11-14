@@ -82,6 +82,12 @@ model API credential consumer yet.
 
 ## Dependency behavior
 
+Execution ownership inspected `automon.integrations.psutilWrapper`: its only
+implementation samples CPU usage. It provides no process birth, boot identity,
+launch fencing or Docker recovery proof. SIFH uses psutil directly for those
+identities, POSIX file locks for the per-attempt fence, and bounded Docker
+inspection in client classes. No process environment is captured.
+
 Install with `python -m pip install -r requirements-dev.txt` using the configured
 interpreter. Runtime installations use `requirements.txt`; Git is needed to fetch
 the upstream source. The normal upstream package installs many integration

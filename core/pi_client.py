@@ -2,10 +2,12 @@
 import asyncio
 import json
 import tempfile
+import psutil
 from uuid import uuid4
 
 from core.config import PiAgentConfig
 from core.pi_result import PiResultParser
+from core.execution_ownership import CURRENT_EXECUTION
 
 
 class PiAgentError(RuntimeError):
@@ -110,6 +112,8 @@ class PiClient:
         async with self._lock:
             process = None
             stderr_task = None
+            handle = CURRENT_EXECUTION.get()
+            child_id = handle.prepare("process") if handle else None
             with tempfile.TemporaryDirectory(prefix="sifh-pi-") as directory:
                 try:
                     async with asyncio.timeout(self.config.timeout):
@@ -118,6 +122,10 @@ class PiClient:
                             env=self.config.environment(),
                             stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
                             stderr=asyncio.subprocess.PIPE, limit=self.config.max_record_bytes)
+                        if handle:
+                            handle.update(child_id, {"pid": process.pid,
+                                          "birth": psutil.Process(process.pid).create_time(),
+                                          "boot": psutil.boot_time()})
                         stderr_task = asyncio.create_task(self._drain_stderr(process.stderr))
                         return await self._exchange(process, action, params, on_event)
                 except TimeoutError as error:
@@ -128,6 +136,8 @@ class PiClient:
                     try:
                         if process is not None:
                             await self._stop(process)
+                            if handle and process.returncode is not None:
+                                handle.update(child_id, stopped=True)
                     finally:
                         if stderr_task is not None:
                             stderr_task.cancel()

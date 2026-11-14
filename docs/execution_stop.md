@@ -1,6 +1,6 @@
 # Execution-stop verification acceptance contract
 
-Status: Phase 14 design. Production stop verification remains unimplemented.
+Status: implemented for host-supervised attempts; legacy attempts remain blocked.
 The [recovery service](recovery.md) accepts only boolean True from its synchronous
 host verifier. This contract defines evidence required to justify that result.
 
@@ -36,6 +36,30 @@ Do not infer termination from Docker CLI exit, closed pipes, age, missing heartb
 FAILED application state, or a container missing from the wrong daemon. Permission
 denied, timeout, daemon unavailability, ambiguous identity, and incomplete inventory
 all mean uncertain termination. Return a refusal rather than truthy status text.
+
+`ExecutionSupervisor` holds a nonreentrant POSIX file lock across the coordinator's
+entire protected operation and durably records host ID, boot time, PID and process
+birth identity. Set a stable, unique `SIFH_HOST_ID` on the controlling host. Pi,
+Docker RPC and proposal-check clients register launch intent before spawning and
+bind actual child identities afterward. Unknown creation stays unresolved.
+Managed sessions reject runner calls outside their active ownership scope.
+
+Construct `ExecutionStopClient(supervisor)` and pass it as `execution_stopped`
+to `RecoveryService`. Recovery takes its guard before beginning its state-change
+transaction, permanently fences the attempt, and holds the OS lock through the
+transition. The verifier checks exact host/boot/process identity, parent quiescence
+or positive process absence, complete child registration, and each child's current
+stop proof. Docker proof requires the recorded daemon and full container ID,
+successful absence queries for ID, name and ownership label. Exited containers
+are insufficient, including containers with restart policies. Legacy sessions
+without ownership records remain blocked. Authentication is separately enforced
+by the API. Default API startup still does not invent a supervisor adapter.
+
+Successful recovery stores inspected identities and decisions in the same
+transaction as the state transition; refused inspections also retain evidence.
+Inspection never sends stop/kill requests. A fenced attempt cannot resume;
+explicit retry creates a new session. Unmanaged host writers and launchers must
+be excluded by deployment ownership.
 
 Keep inspection bounded with host configuration. If termination is needed, perform
 it through the lifecycle client and then inspect again; sending a kill request is

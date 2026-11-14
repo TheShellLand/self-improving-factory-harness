@@ -4,6 +4,7 @@ This module does not select a model, run a daemon, or interpret pi RPC events.
 The host supplies an async runner returning ExecutionOutcome.
 """
 import inspect
+from contextlib import nullcontext
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -27,12 +28,13 @@ class ExecutionOutcome(BaseModel):
 
 
 class Coordinator:
-    def __init__(self, vault, runner, evolution, hotloader, commit_service=None):
+    def __init__(self, vault, runner, evolution, hotloader, commit_service=None, *, supervisor=None):
         self.vault = vault
         self.runner = runner
         self.evolution = evolution
         self.hotloader = hotloader
         self.commit_service = commit_service
+        self.supervisor = supervisor
 
     async def run_once(self):
         """Process at most one issue. Failed attempts remain visible, not requeued.
@@ -44,6 +46,10 @@ class Coordinator:
         if claim is None:
             return None
         issue, session_id = claim
+        with self.supervisor.execution(session_id) if self.supervisor else nullcontext():
+            return await self._execute(issue, session_id)
+
+    async def _execute(self, issue, session_id):
         try:
             self.hotloader.sync_once()
             strategy = self.vault.session_strategy(session_id)

@@ -13,6 +13,7 @@ from uuid import uuid4
 from core.config import DockerConfig
 from core.docker_rpc import ExecutionUncertain
 from core.signals import SignalPulse
+from core.execution_ownership import require_execution_scope
 
 
 class CheckOutputOverflow(RuntimeError):
@@ -125,6 +126,7 @@ class SandboxCheckClient:
         return False
 
     async def run(self, session_id, root, command):
+        handle = require_execution_scope(self.vault, session_id)
         if tuple(command) not in self.config.checks:
             raise ValueError("A host-selected check is required")
         run_id, name = str(uuid4()), "sifh-check-" + uuid4().hex
@@ -142,8 +144,14 @@ class SandboxCheckClient:
             self.vault._record(connection, SignalPulse(source_agent="check-sandbox", action_type="ACTION_START",
                 payload={"session_id": session_id, "run_id": run_id, "container_name": name, "argv": list(command)}))
         created = attempted = False
+        child_id = handle.prepare("docker", {"name": name}) if handle else None
         try:
             async with asyncio.timeout(self.config.timeout):
+                if handle:
+                    code, daemon = await self._command("info", "--format", "{{.ID}}")
+                    if code or not daemon.strip():
+                        raise RuntimeError("Docker daemon identity unavailable")
+                    handle.update(child_id, {"daemon": daemon.decode().strip()})
                 with tempfile.TemporaryDirectory(prefix="sifh-check-input-") as directory:
                     archive = Path(directory) / "source.tar"
                     self.archive(Path(root), archive)
@@ -152,7 +160,8 @@ class SandboxCheckClient:
                         raise RuntimeError("Check image must already be available")
                     result["image_id"] = image.decode().strip()
                     attempted = True
-                    code, identity = await self._command("create", "--name", name,
+                    owner_labels = ["--label", f"sifh.owner={handle.owner_id}"] if handle else []
+                    code, identity = await self._command("create", *owner_labels, "--name", name,
                         "--label", f"sifh.session={session_id}", "--label", f"sifh.check={run_id}",
                         "--network", "none", "--user", "65534:65534", "--workdir", "/workspace",
                         "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--pids-limit", str(self.config.pids_limit),
@@ -163,6 +172,8 @@ class SandboxCheckClient:
                         raise RuntimeError("Could not create check container")
                     created = True
                     result["container_id"] = identity.decode().strip()
+                    if handle:
+                        handle.update(child_id, {"container_id": result["container_id"]})
                     self._phase(run_id, "CREATED", session_id=session_id, container_id=result["container_id"],
                                 image_id=result["image_id"])
                     inspection = ('{"mounts":{{json .Mounts}},"user":{{json .Config.User}},'
@@ -201,6 +212,8 @@ class SandboxCheckClient:
                 except Exception:
                     stopped = False
                 result["cleanup"] = stopped and (created or not attempted)
+                if handle and result["cleanup"]:
+                    handle.update(child_id, {"no_launch": not attempted}, stopped=True)
                 if not result["cleanup"]:
                     result["decision"] = "REJECTED"
                 result["ended_at"] = time.time()

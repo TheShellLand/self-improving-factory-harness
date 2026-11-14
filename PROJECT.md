@@ -103,7 +103,7 @@ Evidence: `tests/test_signaling_contract.py`, `tests/test_vault.py`, and
 - [x] Block new claims while a RUNNING session or PREPARED proposal remains unresolved.
 - [x] Preserve interrupted attempts and require explicit recovery and retry.
 - [x] Reject retries when an attempt has applied or unresolved Git work.
-- [ ] Connect a production execution-stop verifier (Phase 14).
+- [x] Connect a production execution-stop verifier (Phase 14).
 - [ ] Implement and exercise backup/restore procedures (Phase 14).
 
 Evidence: `tests/test_vault.py` and `tests/test_recovery.py`, including migration,
@@ -140,7 +140,7 @@ pi or Docker CLI.
 - [x] Preserve successful commits if subsequent reflection fails.
 - [x] Verify proposed code in isolation before promotion (Phase 10).
 - [x] Protect application and recovery against concurrent managed filesystem writers using a shared bounded repository lock.
-- [ ] Connect production operator authorization and execution-stop adapters (Phase 14).
+- [x] Connect production operator authorization and execution-stop adapters (Phase 14).
 
 Evidence: `tests/test_gatekeeper.py`, `tests/test_coordinator.py`, and
 `tests/test_recovery.py`, including crash injection, content mismatch, and no-op
@@ -494,10 +494,10 @@ Build required pieces alongside Phases 9–13, before unattended deployment.
 - [x] Define the [operator authorization acceptance contract](docs/operator_authorization.md), covering permissions, browser requests, and audit requirements.
 - [x] Define the [execution-stop verification acceptance contract](docs/execution_stop.md), covering durable identities, launch fencing, and termination evidence.
 - [x] Implement production operator authentication and authorization.
-- [ ] Implement a host verifier confirming both parent execution and child
+- [x] Implement a host verifier confirming both parent execution and child
   containers have stopped.
-- [ ] Connect the verifier and authorization to the existing recovery service.
-- [ ] Reject unauthorized mutations and prevent recovery when worker state is uncertain.
+- [x] Connect the verifier and authorization to the existing recovery service.
+- [x] Reject unauthorized mutations and prevent recovery when worker state is uncertain.
 - [ ] Demonstrate authorized reconciliation of an interrupted attempt with an audit trail.
 - [x] Document current API deployment configuration and startup blockers in
   `docs/deployment.md`.
@@ -525,6 +525,15 @@ The `--docker` demonstration repeated all seven checks against the fresh API
 image, verified the container's API source hashes, and retained state across
 credential revocation/configuration reload. All three API containers were proven
 removed; evidence is in `/tmp/sifh-operator-container-tls-20261114`.
+
+`ExecutionSupervisor` now records host/boot/process ownership and child launch
+intent under a per-session OS fence. `ExecutionStopClient` permanently fences
+recovery, rejects changed or missing identities and incomplete inventories, and
+requires current same-daemon absence of Docker IDs, names and ownership labels.
+It never kills work during inspection. Recovery retains proof atomically with
+its transitions; legacy evidence-free attempts remain blocked. Seven new tests
+cover active ownership, uncertain launches, boot/PID/permission mismatch,
+incomplete inventories, daemon/name reuse and explicit retry. All 207 tests pass.
 
 ## Verification and next work
 

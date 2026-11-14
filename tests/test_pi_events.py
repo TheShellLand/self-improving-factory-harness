@@ -91,6 +91,7 @@ class TestPiEvents(unittest.IsolatedAsyncioTestCase):
     async def test_storage_failure_propagates_and_closes_process(self):
         process = RpcProcess("success")
         vault = Mock()
+        vault.database = self.vault.database
         vault.record.side_effect = RuntimeError("Storage unavailable")
         with patch("core.pi_client.asyncio.create_subprocess_exec", AsyncMock(return_value=process)):
             with self.assertRaisesRegex(RuntimeError, "Storage unavailable"):

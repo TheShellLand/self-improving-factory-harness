@@ -6,6 +6,7 @@ fail closed. Operator identity must come from the host's authentication boundary
 """
 import json
 import time
+from contextlib import ExitStack, nullcontext
 
 from core.database import DatabaseClient
 from core.signals import SignalPulse
@@ -34,6 +35,15 @@ class RecoveryService:
         if self.execution_stopped is None or self.execution_stopped(session_id) is not True:
             raise RuntimeError("Host has not confirmed that execution is stopped")
 
+    def _guard(self, session_id, actor, reason):
+        guard = getattr(self.execution_stopped, "guard", None)
+        return guard(session_id, actor, reason) if guard else nullcontext()
+
+    def _finalize_stop(self, connection, session_id):
+        finalize = getattr(self.execution_stopped, "finalize", None)
+        if finalize:
+            finalize(connection, session_id)
+
     @staticmethod
     def _audit(connection, session_id, actor, reason, operation, **details):
         Vault._record(connection, SignalPulse(source_agent="recovery", action_type="RESULT", payload={
@@ -44,7 +54,12 @@ class RecoveryService:
         if self.gatekeeper is None:
             raise RuntimeError("Recovery requires a configured gatekeeper")
         with self.gatekeeper.exclusive():
-            return self._resolve_proposal_exclusive(proposal_id, actor=actor, reason=reason, commit_sha=commit_sha)
+            with self.database.connect() as connection:
+                row = connection.execute("SELECT session_id FROM commit_proposals WHERE proposal_id = ?", (proposal_id,)).fetchone()
+            if row is None:
+                raise ValueError("Proposal is missing or already resolved")
+            with self._guard(row[0], actor, reason):
+                return self._resolve_proposal_exclusive(proposal_id, actor=actor, reason=reason, commit_sha=commit_sha)
 
     def _resolve_proposal_exclusive(self, proposal_id, *, actor, reason, commit_sha=None):
         """Resolve PREPARED only with saved evidence and a matching clean Git state."""
@@ -83,9 +98,14 @@ class RecoveryService:
                                (status, commit_sha, None if commit_sha else reason, proposal_id))
             self._audit(connection, row["session_id"], actor, reason, "resolve_proposal",
                         proposal_id=proposal_id, status=status, commit_sha=commit_sha)
+            self._finalize_stop(connection, row["session_id"])
 
     def fail_session(self, session_id, *, actor, reason):
         """Release a stopped session, keeping its issue FAILED until explicitly retried."""
+        with self._guard(session_id, actor, reason):
+            return self._fail_session(session_id, actor=actor, reason=reason)
+
+    def _fail_session(self, session_id, *, actor, reason):
         with self.database.connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             row = connection.execute(
@@ -101,9 +121,19 @@ class RecoveryService:
                                "execution_summary = ? WHERE session_id = ?", (time.time(), reason, session_id))
             connection.execute("UPDATE issues SET status = 'FAILED' WHERE issue_id = ?", (row["issue_id"],))
             self._audit(connection, session_id, actor, reason, "fail_session", issue_id=row["issue_id"])
+            self._finalize_stop(connection, session_id)
 
     def retry_issue(self, issue_id, *, actor, reason):
         """Requeue a failed issue only when none of its attempts applied source changes."""
+        with self.database.connect() as connection:
+            sessions = [row[0] for row in connection.execute(
+                "SELECT session_id FROM issue_runs WHERE issue_id = ? ORDER BY session_id", (issue_id,))]
+        with ExitStack() as stack:
+            for session_id in sessions:
+                stack.enter_context(self._guard(session_id, actor, reason))
+            return self._retry_issue(issue_id, actor=actor, reason=reason)
+
+    def _retry_issue(self, issue_id, *, actor, reason):
         with self.database.connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             issue = connection.execute("SELECT status FROM issues WHERE issue_id = ?", (issue_id,)).fetchone()
@@ -123,3 +153,5 @@ class RecoveryService:
                 raise ValueError("Issue has applied or unresolved Git changes; create a follow-up issue")
             connection.execute("UPDATE issues SET status = 'WAITING' WHERE issue_id = ?", (issue_id,))
             self._audit(connection, attempts[-1]["session_id"], actor, reason, "retry_issue", issue_id=issue_id)
+            for attempt in attempts:
+                self._finalize_stop(connection, attempt["session_id"])

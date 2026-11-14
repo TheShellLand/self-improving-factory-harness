@@ -9,6 +9,7 @@ from core.config import PiAgentConfig, DockerConfig
 from core.pi_client import PiClient, PiAgentError
 from core.signals import SignalPulse
 from core.pi_runner import PiRunner
+from core.execution_ownership import require_execution_scope
 
 
 class ExecutionUncertain(BaseException):
@@ -134,6 +135,7 @@ class DockerRpcClient(PiClient):
         elif params:
             raise ValueError("This operation accepts no parameters")
         credentials = self.config.credentials()
+        handle = require_execution_scope(self.vault, self.session_id)
         async with self._lock:
             if self._used:
                 raise ValueError("A Docker RPC client is single-use")
@@ -154,14 +156,25 @@ class DockerRpcClient(PiClient):
             process = None
             stderr_task = None
             creation_confirmed = False
+            child_id = handle.prepare("docker", {"name": name}) if handle else None
             try:
                 async with asyncio.timeout(self.config.timeout):
+                    if handle:
+                        code, daemon = await self._command("info", "--format", "{{.ID}}")
+                        if code or not daemon.strip():
+                            raise PiAgentError("Docker daemon identity unavailable")
+                        handle.update(child_id, {"daemon": daemon.decode().strip()})
                     env = self.docker_config.environment()
                     env.update(credentials)
-                    code, output = await self._command(*self.config.create_argv(name, self.session_id)[1:], env=env)
+                    argv = self.config.create_argv(name, self.session_id)[1:]
+                    if handle:
+                        argv[1:1] = ["--label", f"sifh.owner={handle.owner_id}"]
+                    code, output = await self._command(*argv, env=env)
                     if code:
                         raise PiAgentError("Docker container creation failed")
                     creation_confirmed = True
+                    if handle:
+                        handle.update(child_id, {"container_id": output.decode().strip()})
                     code, image = await self._command("inspect", "--format", "{{.Image}}", name)
                     if code:
                         raise PiAgentError("Could not inspect created container")
@@ -194,6 +207,8 @@ class DockerRpcClient(PiClient):
                             await asyncio.gather(stderr_task, return_exceptions=True)
                     # Interrupted create may still be accepted by the daemon later.
                     certain = stopped and creation_confirmed
+                    if handle and certain:
+                        handle.update(child_id, stopped=True)
                     try:
                         with self.vault.database.connect() as connection:
                             phase = "STOPPED" if certain else "UNCERTAIN"

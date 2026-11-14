@@ -4,6 +4,7 @@ import json
 from core.coordinator import ExecutionOutcome
 from core.pi_client import PiClient
 from core.pi_events import PiEventRecorder
+from core.execution_ownership import require_execution_scope
 
 
 class PiRunner:
@@ -12,6 +13,8 @@ class PiRunner:
         self.vault = vault
 
     async def __call__(self, issue, session_id, config):
+        if self.vault is not None:
+            require_execution_scope(self.vault, session_id)
         context = json.dumps({"issue": issue, "session_id": session_id,
                               "strategy": config}, ensure_ascii=False, allow_nan=False)
         schema = json.dumps(ExecutionOutcome.model_json_schema())

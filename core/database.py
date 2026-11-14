@@ -60,6 +60,14 @@ class DatabaseClient:
             connection.execute("CREATE TABLE IF NOT EXISTS docker_rpc_runs ("
                                "session_id TEXT PRIMARY KEY REFERENCES agent_sessions(session_id), "
                                "container_name TEXT UNIQUE NOT NULL, phase TEXT NOT NULL)")
+            connection.execute("CREATE TABLE IF NOT EXISTS execution_owners ("
+                               "session_id TEXT PRIMARY KEY REFERENCES agent_sessions(session_id), "
+                               "owner_id TEXT UNIQUE NOT NULL, host_id TEXT NOT NULL, identity TEXT NOT NULL, "
+                               "state TEXT NOT NULL, fenced INTEGER NOT NULL, version INTEGER NOT NULL)")
+            connection.execute("CREATE TABLE IF NOT EXISTS execution_children ("
+                               "child_id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES execution_owners(owner_id), "
+                               "session_id TEXT NOT NULL REFERENCES agent_sessions(session_id), "
+                               "kind TEXT NOT NULL, state TEXT NOT NULL, identity TEXT NOT NULL)")
             connection.execute("CREATE TABLE IF NOT EXISTS check_runs ("
                                "run_id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES agent_sessions(session_id), "
                                "container_name TEXT UNIQUE NOT NULL, phase TEXT NOT NULL)")

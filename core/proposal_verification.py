@@ -36,7 +36,8 @@ class ProposalVerificationConfig:
             raise ValueError("PID limit must be positive")
         if not isinstance(memory, str) or not re.fullmatch(r"[1-9][0-9]*[kmg]", memory):
             raise ValueError("Memory must be a positive Docker size")
-        if not isinstance(cpus, str) or not re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", cpus) or float(cpus) <= 0:
+        if (not isinstance(cpus, str) or not re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", cpus)
+                or not math.isfinite(float(cpus)) or float(cpus) <= 0):
             raise ValueError("CPU limit must be positive")
         for value in (image, policy_version):
             if not isinstance(value, str) or not value.strip() or value.startswith("-") or "\0" in value:
@@ -56,7 +57,8 @@ class ProposalVerificationConfig:
                 "timeout": self.timeout, "cleanup_timeout": self.cleanup_timeout,
                 "max_output_bytes": self.max_output_bytes, "memory": self.memory,
                 "cpus": self.cpus, "pids_limit": self.pids_limit, "network": "none", "user": "65534:65534",
-                "max_source_bytes": self.max_source_bytes, "max_source_files": self.max_source_files}
+                "max_source_bytes": self.max_source_bytes, "max_source_files": self.max_source_files,
+                "isolation_contract": "no-mounts-unprivileged-v1"}
 
 
 class ProposalCheckoutClient:
@@ -135,6 +137,7 @@ class ProposalVerificationClient:
         return record
 
     def _passed(self, record):
+        from core.check_sandbox import SandboxCheckClient
         checks = record["checks"]
         policy = record["policy"]
         if len(checks) != len(policy["checks"]) or not checks:
@@ -148,6 +151,7 @@ class ProposalVerificationClient:
                     or not isinstance(result.get("image_id"), str)
                     or not re.fullmatch(r"sha256:[0-9a-f]{64}", result["image_id"])
                     or not isinstance(result.get("output"), str)
+                    or not SandboxCheckClient.isolation_is_valid(result.get("isolation"))
                     or not all(isinstance(result.get(key), str) and result[key]
                                for key in ("container_id", "container_name"))):
                 return False

@@ -59,7 +59,8 @@ class ProposalCheckoutTests(unittest.TestCase):
     def test_policy_requires_host_checks_and_bounded_settings(self):
         for options in ({}, {"checks": []}, {"checks": ["python -m unittest"]},
                         {"checks": [["python"]], "timeout": 0},
-                        {"checks": [["python"]], "max_output_bytes": True}):
+                        {"checks": [["python"]], "max_output_bytes": True},
+                        {"checks": [["python"]], "cpus": "9" * 400}):
             with self.subTest(options=options), self.assertRaises(ValueError):
                 ProposalVerificationConfig(**options)
         self.assertEqual(ProposalVerificationConfig(checks=[["python", "-V"]]).policy()["network"], "none")

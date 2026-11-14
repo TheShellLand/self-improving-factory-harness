@@ -138,7 +138,7 @@ pi or Docker CLI.
 - [x] Verify applied commits or unchanged checkouts during read-only recovery;
   leave dirty, unrelated, ambiguous, or evidence-free proposals unresolved.
 - [x] Preserve successful commits if subsequent reflection fails.
-- [ ] Verify proposed code in isolation before promotion (Phase 10).
+- [x] Verify proposed code in isolation before promotion (Phase 10).
 - [x] Protect application and recovery against concurrent managed filesystem writers using a shared bounded repository lock.
 - [ ] Connect production operator authorization and execution-stop adapters (Phase 14).
 
@@ -316,7 +316,7 @@ Depends on Phases 8–9.
 - [x] Demonstrate a passing proposal producing a commit with linked evidence.
 - [x] Verify that failing checks, timeouts, and stale or altered proposals leave
   the parent checkout unchanged.
-- [ ] Verify that check execution cannot write to the parent checkout or bypass
+- [x] Verify that check execution cannot write to the parent checkout or bypass
   the gatekeeper.
 
 An agent's success flag alone does not establish that its source changes work.
@@ -377,6 +377,18 @@ and stale base. Parent HEAD, complete file hashes and index hash were identical
 before/after every refusal. The one separately authorized passing proposal was
 promoted once. Session `0b1b14a2-210f-4e9b-8ed2-333dfc1057b6` and full before/after
 evidence are retained in `/tmp/sifh-rejected-proposals-20261114`.
+
+Final isolation verification inspects daemon-reported mounts, UID/GID, network,
+privileged mode, dropped capabilities and no-new-privileges before code starts.
+These observations are required in accepted evidence under the versioned isolation
+policy. Unsafe or missing inspection is rejected before execution. The real
+`/tmp/sifh-parent-write-refusal-20261114` demonstration attempted a direct parent
+path write from the child, proved unchanged parent state during checks, exercised
+all seven promotion refusals, and allowed one exact verified commit. Session
+`a8e396a9-d4e3-4f4f-81ab-c5de50a9ef5b` and verification
+`d5be8473-d19b-4964-9cf6-a78af25d2939` retain that evidence. All 190 regression tests
+pass. This establishes the sandbox/gatekeeper boundary, not general code correctness
+or the unfinished live browser/scheduler milestones.
 
 ### Phase 11 — Continuous task processing
 

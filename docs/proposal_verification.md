@@ -1,8 +1,8 @@
 # Proposal verification and promotion acceptance contract
 
-This contract specifies Phase 10. Independent proposal checkout preparation is
-implemented; container checks and enforced promotion are tracked separately in
-PROJECT.md. Follow the [runtime guide](runtime_guide.md) for setup and the
+This contract specifies Phase 10. Independent checkouts, bounded container checks,
+immutable evidence and enforced promotion are implemented with retained real
+container/Git demonstrations in PROJECT.md. Follow the [runtime guide](runtime_guide.md) for setup and the
 [Docker lifecycle contract](docker_rpc.md) for bounded execution and recovery.
 
 ## Host-owned inputs
@@ -90,6 +90,14 @@ command)` accepts only commands in that host policy. The source archive excludes
 Git metadata, rejects symbolic/special files, and bounds both file count and bytes.
 It is copied into a new container without mounting any host path. Containers run
 as UID/GID 65534 with networking disabled and without provider credentials.
+
+The host inspects actual daemon-reported isolation before starting proposed code:
+no mounts, the required UID/GID, no network, no privileged mode, all capabilities
+dropped, and no-new-privileges. Missing/unsafe inspection rejects execution, and
+the retained observations are required for aggregate acceptance. The isolation
+contract is included in the policy hash, so older evidence must be reverified
+under this policy. Real checks also attempt a parent-path write and prove it has
+no effect on host files; parent metadata and the Docker socket are unavailable.
 
 Each run persists identity before launch, records the resolved image ID, and
 records its exit status, bounded output, failure reason and termination proof.

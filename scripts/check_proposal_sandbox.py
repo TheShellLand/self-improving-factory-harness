@@ -41,6 +41,7 @@ async def check(directory, evidence=False, promote=False, negative=False):
          "assert os.getuid() == 65534; assert not Path('/var/run/docker.sock').exists(); "
          "assert not Path('.git').exists(); "
          f"assert not Path({str(credential)!r}).exists(); "
+         f"\ntry:\n    Path({str(git.root / 'value.txt')!r}).write_text('bypass-attempt')\nexcept OSError:\n    pass\n"
          "assert Path('value.txt').read_text() == 'verified'; "
          "Path('value.txt').write_text('container-only'); print('isolated')"],
         ["python", "-c", "raise SystemExit(7)"],

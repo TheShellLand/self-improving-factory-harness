@@ -47,7 +47,9 @@ class VerificationFixture:
         return {"run_id": run_id, "argv": list(command), "decision": "ACCEPTED", "exit_code": 0,
                 "cleanup": True, "image_id": "sha256:" + "a" * 64, "output": "checked",
                 "container_id": "id-" + run_id, "container_name": "test-" + run_id,
-                "started_at": time.time(), "ended_at": time.time()}
+                "started_at": time.time(), "ended_at": time.time(), "isolation": {
+                    "mounts": [], "user": "65534:65534", "network": "none", "privileged": False,
+                    "cap_drop": ["ALL"], "security_opt": ["no-new-privileges"]}}
 
 class VerificationEvidenceTests(VerificationFixture, unittest.IsolatedAsyncioTestCase):
     async def test_evidence_is_complete_immutable_and_bound_to_exact_request(self):
@@ -76,7 +78,7 @@ class VerificationEvidenceTests(VerificationFixture, unittest.IsolatedAsyncioTes
     async def test_nonzero_or_unproven_check_never_accepts(self):
         for change in ({"exit_code": 1}, {"exit_code": False}, {"cleanup": False},
                        {"output_truncated": True}, {"decision": "REJECTED"},
-                       {"started_at": None}, {"image_id": "sha256:invalid"}):
+                       {"started_at": None}, {"image_id": "sha256:invalid"}, {"isolation": {}}):
             async def altered(*args):
                 return {**await self.passed(*args), **change}
             self.sandbox.run.side_effect = altered

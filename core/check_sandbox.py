@@ -33,6 +33,15 @@ class SandboxCheckClient:
             raise ValueError("The current check image cannot be verified")
         return result.stdout.decode().strip()
 
+    @staticmethod
+    def isolation_is_valid(value):
+        return (isinstance(value, dict) and value.get("mounts") == []
+                and value.get("user") == "65534:65534" and value.get("network") == "none"
+                and value.get("privileged") is False and isinstance(value.get("cap_drop"), list)
+                and "ALL" in value["cap_drop"] and isinstance(value.get("security_opt"), list)
+                and any(isinstance(option, str) and option.split(":")[0] == "no-new-privileges"
+                        for option in value["security_opt"]))
+
     def archive(self, root, destination):
         """Copy regular files only; exclude all Git metadata and linked paths."""
         total = count = 0
@@ -156,6 +165,15 @@ class SandboxCheckClient:
                     result["container_id"] = identity.decode().strip()
                     self._phase(run_id, "CREATED", session_id=session_id, container_id=result["container_id"],
                                 image_id=result["image_id"])
+                    inspection = ('{"mounts":{{json .Mounts}},"user":{{json .Config.User}},'
+                        '"network":{{json .HostConfig.NetworkMode}},"privileged":{{json .HostConfig.Privileged}},'
+                        '"cap_drop":{{json .HostConfig.CapDrop}},"security_opt":{{json .HostConfig.SecurityOpt}}}')
+                    code, isolation = await self._command("inspect", "--format", inspection, name)
+                    if code:
+                        raise RuntimeError("Could not inspect sandbox isolation")
+                    result["isolation"] = json.loads(isolation)
+                    if not self.isolation_is_valid(result["isolation"]):
+                        raise RuntimeError("Container isolation differs from the host policy")
                     code, _ = await self._command("cp", "-a", "-", name + ":/", input_path=archive)
                     if code:
                         raise RuntimeError("Could not copy isolated source into container")

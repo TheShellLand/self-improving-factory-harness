@@ -30,7 +30,7 @@ class CheckSandboxTests(unittest.IsolatedAsyncioTestCase):
         self.config = ProposalVerificationConfig(checks=[self.command])
         self.client = SandboxCheckClient(self.vault, self.config)
 
-    def transport(self, *, exit_code=0, failure=None):
+    def transport(self, *, exit_code=0, failure=None, isolation=None):
         async def invoke(*args, **kwargs):
             if args[:2] == ("image", "inspect"):
                 return 0, b"sha256:image-id\n"
@@ -41,6 +41,10 @@ class CheckSandboxTests(unittest.IsolatedAsyncioTestCase):
                     raise failure
                 return 0, b"checked\n"
             if args[0] == "inspect":
+                if ".Mounts" in args[2]:
+                    return 0, json.dumps(isolation if isolation is not None else {
+                        "mounts": [], "user": "65534:65534", "network": "none", "privileged": False,
+                        "cap_drop": ["ALL"], "security_opt": ["no-new-privileges"]}).encode()
                 return 0, json.dumps({"Running": False, "Status": "exited", "ExitCode": exit_code}).encode()
             return 0, b""
         self.client._command = AsyncMock(side_effect=invoke)
@@ -70,6 +74,17 @@ class CheckSandboxTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(result["decision"], "REJECTED")
             self.assertTrue(result["cleanup"])
             self.assertEqual(result["failure"], type(failure).__name__)
+
+    async def test_unexpected_isolation_is_rejected_before_starting_code(self):
+        baseline = {"mounts": [], "user": "65534:65534", "network": "none", "privileged": False,
+                    "cap_drop": ["ALL"], "security_opt": ["no-new-privileges"]}
+        for altered in ({"mounts": [{"Source": "/parent"}]}, {"user": "0"}, {"network": "bridge"},
+                        {"privileged": True}, {"cap_drop": []}, {"security_opt": []}):
+            self.transport(isolation={**baseline, **altered})
+            result = await self.client.run(self.session, self.source, self.command)
+            self.assertEqual(result["decision"], "REJECTED")
+            self.assertTrue(result["cleanup"])
+            self.assertFalse(any(call.args[0] == "start" for call in self.client._command.await_args_list))
 
     async def test_failed_cleanup_is_a_durable_admission_blocker(self):
         self.transport()

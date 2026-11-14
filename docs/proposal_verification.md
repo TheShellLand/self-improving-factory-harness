@@ -154,3 +154,10 @@ produce a commit in its disposable parent repository. The helper verifies exact
 APPLIED linkage, a new commit hash and the proposed file bytes. It first proves
 that checks alone leave the parent files, HEAD and index unchanged. The real
 successful demonstration and retained identities are recorded in PROJECT.md.
+
+Use `--negative` to also exercise missing/altered/policy-changed evidence and real
+failed/timed-out check containers. Every refused promotion records before/after
+parent HEAD, index and file fingerprints and must leave them unchanged. The flag
+implies `--promote`: one valid proposal is promoted only after the pre-promotion
+refusals, then reuse against the advanced base must be refused without another
+commit. This distinguishes approved promotion from rejection-side effects.

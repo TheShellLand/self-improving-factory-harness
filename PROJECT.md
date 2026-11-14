@@ -314,7 +314,7 @@ Depends on Phases 8–9.
 - [x] Allow only the exact verified proposal through the gatekeeper; reverify
   when the base revision or proposal changes.
 - [x] Demonstrate a passing proposal producing a commit with linked evidence.
-- [ ] Verify that failing checks, timeouts, and stale or altered proposals leave
+- [x] Verify that failing checks, timeouts, and stale or altered proposals leave
   the parent checkout unchanged.
 - [ ] Verify that check execution cannot write to the parent checkout or bypass
   the gatekeeper.
@@ -370,6 +370,13 @@ Real-container passing promotion succeeded on 2026-11-14 through
 unchanged during checks, then received only the exact verified replacement via
 the gatekeeper. SQLite links the APPLIED commit to its accepted evidence and
 session. Artifacts remain under `/tmp/sifh-verified-promotion-20261114`.
+
+The real `--negative` demonstration verified seven refusals: missing evidence,
+altered message, altered content, changed policy, nonzero check, timed-out check
+and stale base. Parent HEAD, complete file hashes and index hash were identical
+before/after every refusal. The one separately authorized passing proposal was
+promoted once. Session `0b1b14a2-210f-4e9b-8ed2-333dfc1057b6` and full before/after
+evidence are retained in `/tmp/sifh-rejected-proposals-20261114`.
 
 ### Phase 11 — Continuous task processing
 

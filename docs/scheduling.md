@@ -1,7 +1,7 @@
 # Durable scheduling acceptance contract
 
-Status: Phase 11 design only. The coordinator remains a library; this document
-adds no daemon or automatic retries. Production scheduling depends on the
+Status: durable scheduler implemented; real-container demonstration pending.
+The scheduler performs no automatic retries. Production scheduling depends on the
 [Docker lifecycle](docker_rpc.md), [verified promotion](proposal_verification.md),
 and [recovery](recovery.md) boundaries.
 
@@ -81,3 +81,28 @@ A real-container demonstration must show sequential submitted issues, pause and
 resume, orderly shutdown, interrupted-child recovery, and retained session and
 commit evidence. Mocked tests alone cannot establish production termination or
 complete the live scheduling milestone.
+
+## Implementation
+
+`Scheduler(coordinator)` requires a configured `ExecutionSupervisor`. A fresh
+`SchedulerClient` initializes PAUSED mode in the existing vault. `Scheduler.run()`
+holds an exclusive OS fence until shutdown and records an owner UUID plus an
+increasing ownership version. `Vault.claim_next` checks that owner/version,
+enabled mode and all lifecycle blockers in the claim transaction. Once a vault
+has scheduler state, unmanaged calls to `claim_next()` cannot bypass admission.
+The coordinator receives the claim parameters; it never claims a second time.
+
+`SchedulerClient.control` accepts `pause`, `resume`, `select` and `shutdown`,
+with an authenticated host actor, reason and current ownership version. Selection
+accepts only queued issues, or null to restore priority ordering. Default ordering
+is descending priority then ascending issue UUID. Selection is consumed atomically
+by its successful claim. Pausing permits already-admitted work to finish.
+Shutdown persists PAUSED and shutdown intent, waits the configured grace period,
+then cancels with bounded cleanup. Interrupted sessions remain RUNNING until
+explicit recovery; resume does not retry them. Backend authorization must protect
+the service's host entry points; browser/API integration is tracked in Phase 13.
+
+`SIFH_SCHEDULER_POLL` defaults to 0.25 seconds, `SIFH_SHUTDOWN_GRACE` to 30,
+and `SIFH_SHUTDOWN_CLEANUP` to 30. Values must be finite and positive. Status
+reports desired mode, current owner/version, active sessions and independent
+blocking reasons. Ownership and control changes are audited transactionally.

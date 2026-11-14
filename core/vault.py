@@ -60,10 +60,18 @@ class Vault:
                 payload.update(actor=actor, operation="issue.vote", outcome="ALLOWED")
             self._record(connection, SignalPulse(source_agent="bridge", payload=payload))
 
-    def claim_next(self):
+    def claim_next(self, *, scheduler_owner=None, ownership_version=None):
         """Claim one issue across all workers; leave interrupted runs visible."""
         with self.database.connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
+            scheduler = connection.execute("SELECT * FROM scheduler_state WHERE singleton = 1").fetchone()
+            if scheduler is not None:
+                if (scheduler_owner != scheduler["owner_id"] or ownership_version != scheduler["ownership_version"]
+                        or not scheduler["owner_active"] or scheduler["mode"] != "ENABLED"
+                        or scheduler["shutdown_requested"]):
+                    return None
+            elif scheduler_owner is not None or ownership_version is not None:
+                return None
             if connection.execute("SELECT 1 FROM agent_sessions WHERE status = 'RUNNING'").fetchone():
                 return None
             if connection.execute("SELECT 1 FROM docker_rpc_runs WHERE phase != 'STOPPED'").fetchone():
@@ -76,9 +84,10 @@ class Vault:
                 return None
             from core.strategy_activation import StrategySnapshotClient
             strategy = StrategySnapshotClient._active(connection)
+            selected = scheduler["selected_issue"] if scheduler is not None else None
             row = connection.execute(
-                "SELECT * FROM issues WHERE status IN ('OPEN', 'WAITING') "
-                "ORDER BY priority_score DESC, issue_id LIMIT 1").fetchone()
+                "SELECT * FROM issues WHERE status IN ('OPEN', 'WAITING') AND (? IS NULL OR issue_id = ?) "
+                "ORDER BY priority_score DESC, issue_id LIMIT 1", (selected, selected)).fetchone()
             if row is None:
                 return None
             session_id = str(uuid4())
@@ -87,11 +96,14 @@ class Vault:
                 "INSERT INTO agent_sessions (session_id, start_time, status) VALUES (?, ?, 'RUNNING')",
                 (session_id, time.time()))
             connection.execute("INSERT INTO issue_runs VALUES (?, ?)", (session_id, row["issue_id"]))
+            if scheduler is not None:
+                connection.execute("UPDATE scheduler_state SET selected_issue = NULL, revision = revision + 1 WHERE singleton = 1")
             if strategy is not None:
                 connection.execute("INSERT INTO session_strategies VALUES (?, ?)",
                                    (session_id, strategy["version"]))
             self._record(connection, SignalPulse(action_type="ACTION_START", payload={
-                "issue_id": row["issue_id"], "session_id": session_id}))
+                "issue_id": row["issue_id"], "session_id": session_id,
+                "scheduler_owner": scheduler_owner, "ownership_version": ownership_version}))
             return dict(row), session_id
 
     def session_strategy(self, session_id):

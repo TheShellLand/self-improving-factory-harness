@@ -395,15 +395,25 @@ or the unfinished live browser/scheduler milestones.
 Depends on Phases 8–10 and Phase 14's execution-stop/recovery support.
 
 - [x] Define the [durable scheduling acceptance contract](docs/scheduling.md), including exclusive admission, persisted controls, and restart blockers.
-- [ ] Add a durable scheduler around the coordinator.
-- [ ] Process queued issues sequentially and prevent competing schedulers from
+- [x] Add a durable scheduler around the coordinator.
+- [x] Process queued issues sequentially and prevent competing schedulers from
   overlapping model execution.
-- [ ] Support pause/resume and orderly shutdown.
-- [ ] Preserve attempts across restarts and block unresolved sessions/proposals.
-- [ ] Route explicit retries through existing recovery rules.
-- [ ] Test restart during execution and Git proposal handling without silently
+- [x] Support pause/resume and orderly shutdown.
+- [x] Preserve attempts across restarts and block unresolved sessions/proposals.
+- [x] Route explicit retries through existing recovery rules.
+- [x] Test restart during execution and Git proposal handling without silently
   duplicating work.
 - [ ] Verify pause, shutdown, reconciliation, and retry with retained audit history.
+
+`Scheduler` holds an exclusive host fence and supplies its durable ownership
+version to the coordinator's atomic claim. Fresh state defaults to PAUSED;
+resume cannot clear lifecycle blockers. Controls and selection are transactionally
+audited, and shutdown preserves interrupted attempts after bounded cancellation.
+Nine scheduler tests cover competing owners/admissions, selection, pause,
+stale control versions, audit rollback, interrupted restart with explicit
+recovery/retry, PREPARED and post-commit crash reconciliation, uncertain-child
+blocking and graceful/deadline shutdown. A real-container
+demonstration remains required for the final verification task.
 
 ### Phase 12 — Reflection with measurable results
 

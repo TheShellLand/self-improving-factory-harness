@@ -68,6 +68,11 @@ class DatabaseClient:
                                "child_id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES execution_owners(owner_id), "
                                "session_id TEXT NOT NULL REFERENCES agent_sessions(session_id), "
                                "kind TEXT NOT NULL, state TEXT NOT NULL, identity TEXT NOT NULL)")
+            connection.execute("CREATE TABLE IF NOT EXISTS scheduler_state ("
+                               "singleton INTEGER PRIMARY KEY CHECK(singleton = 1), owner_id TEXT, "
+                               "ownership_version INTEGER NOT NULL, owner_active INTEGER NOT NULL, "
+                               "mode TEXT NOT NULL, selected_issue TEXT REFERENCES issues(issue_id), "
+                               "shutdown_requested INTEGER NOT NULL, revision INTEGER NOT NULL)")
             connection.execute("CREATE TABLE IF NOT EXISTS check_runs ("
                                "run_id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES agent_sessions(session_id), "
                                "container_name TEXT UNIQUE NOT NULL, phase TEXT NOT NULL)")

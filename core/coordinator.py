@@ -36,13 +36,13 @@ class Coordinator:
         self.commit_service = commit_service
         self.supervisor = supervisor
 
-    async def run_once(self):
+    async def run_once(self, *, scheduler_owner=None, ownership_version=None):
         """Process at most one issue. Failed attempts remain visible, not requeued.
 
         Cancellation leaves the session RUNNING so another worker cannot overlap
         an execution that may still be alive. Recovery must reconcile it first.
         """
-        claim = self.vault.claim_next()
+        claim = self.vault.claim_next(scheduler_owner=scheduler_owner, ownership_version=ownership_version)
         if claim is None:
             return None
         issue, session_id = claim

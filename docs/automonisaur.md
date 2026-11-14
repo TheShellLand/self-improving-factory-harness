@@ -82,6 +82,10 @@ model API credential consumer yet.
 
 ## Dependency behavior
 
+No scheduler or locking integration exists in the inspected automonisaur tree.
+The scheduler reuses SIFH's transaction-owned claims and execution fence client;
+it does not introduce a second queue or infer termination from heartbeats.
+
 Execution ownership inspected `automon.integrations.psutilWrapper`: its only
 implementation samples CPU usage. It provides no process birth, boot identity,
 launch fencing or Docker recovery proof. SIFH uses psutil directly for those

@@ -1,8 +1,9 @@
 # Operator authorization acceptance contract
 
-Status: Phase 14 design; production authentication is not implemented. The
-[deployment guide](deployment.md) retains the current local-access restriction.
-The recovery actor callback is an integration boundary, not an identity provider.
+Status: environment-managed bearer authentication and explicit API permissions
+are implemented and verified over local TLS. Production execution-stop/recovery
+integration and the browser demonstration remain separate milestones. See the
+[deployment guide](deployment.md) for configuration.
 
 ## Identity and permissions
 
@@ -56,5 +57,69 @@ state is unknown, and that audit insertion failure rolls back successful mutatio
 
 Retain a deployment demonstration of authenticated inspection, allowed and denied
 mutations, revocation, and recovery with a verified stopped worker. Inspect
-reusable automonisaur clients before implementation. This contract does not select
-an identity provider or establish that the current API meets these requirements.
+reusable automonisaur clients before implementation. The selected mechanism and
+verified scope are documented below; stopped-worker/browser recovery remains separate.
+
+## Selected identity mechanism
+
+`OperatorAuthConfig` reads `SIFH_OPERATOR_CREDENTIALS` from the environment as a
+JSON array. Every object has these fields:
+
+| Field | Meaning |
+| --- | --- |
+| `credential_id` | Stable, unique identifier for rotation and audit |
+| `actor` | Stable authenticated operator identity |
+| `token` | Secret bearer value of at least 32 characters, supplied by the host secret manager |
+| `permissions` | Explicit list from the permission names below; wildcards are refused |
+| `expires_at` | Finite positive Unix UTC expiry time |
+| `revoked` | Optional boolean, default false |
+
+Credentials are never trimmed, dequoted or coerced. The config retains only their
+SHA-256 digests, and the client compares digests in constant time. Duplicate keys,
+credential IDs, token digests, unknown fields/permissions, malformed expiry and
+unavailable configuration deny protected operations. No fallback identity exists.
+There are no JWT issuer/audience claims in this mechanism: the environment-owned
+credential registry is the issuer and authority. Tokens are accepted only by the
+configured service and are not forwarded to agents.
+
+Permission names are `audit.read`, `issue.submit`, `issue.vote`, `issue.select`,
+`scheduler.control`, `recovery.session`, `recovery.proposal`, `issue.retry`,
+`strategy.activate`, and `strategy.restore`. API handlers and the shared
+`OperatorAuthClient.require` boundary authenticate before checking permission.
+Internal vault/coordinator APIs remain trusted host components, not operator
+identity entry points. Recovery additionally requires a configured stop verifier
+and retains every state/evidence check; administrative permission does not bypass it.
+
+The config is read for every authorization decision. Replace/revoke records in
+the service's secret environment and reload/restart the service to apply external
+environment changes. Expiry is checked on every request using the host UTC clock.
+Credentials do not create a cookie or server login session. Browser clients must
+send Authorization headers; cookie-only and proxy-user assertions do not authorize.
+Duplicate Authorization headers are refused. Tokens never enter URLs or audit data.
+
+TLS is configured through `SIFH_TLS_CERT_FILE` and `SIFH_TLS_KEY_FILE`; both are
+required together. Forwarded proxy headers and request access logs are disabled
+by the supplied server. `SIFH_OPERATOR_ALLOW_HTTP=true` is only for an explicitly
+local HTTP boundary; the default requires HTTPS. `SIFH_OPERATOR_ORIGINS` is a JSON
+list of additional permitted origins; absent that list, browser requests must be
+same-origin. This does not enable cross-origin CORS access. Bearer-only requests
+have no ambient cookie authority, and cross-origin mutation attempts are refused.
+
+`/healthz`, `/docs`, and `/openapi.json` are public availability/schema endpoints;
+they expose no audit content. All `/api` data routes require permissions.
+`/api/me` requires `audit.read` and returns identity, permissions and expiry, never
+credentials. Missing/invalid/expired/revoked credentials return 401, missing
+permission or invalid transport/origin returns 403, unavailable configuration or
+adapters returns 503, and rejected recovery state returns 409. Audit delivery
+failure cannot grant access. Issue/vote success and actor audit are atomic.
+
+Legacy API tests explicitly select `ApiConfig(local_development=True)`; production
+startup never enables that compatibility mode automatically. Legacy recovery actor
+callbacks are used only in that explicit test mode. Production derives actors from
+validated bearer credentials.
+
+`scripts.check_operator_api` generates isolated synthetic credentials and a local
+test CA, then verifies real encrypted inspection, allowed/denied mutation,
+revocation after reload and missing-configuration refusal. It retains source
+hashes and audit evidence and checks that logs/evidence contain no bearer values.
+It does not establish production execution-stop verification or browser recovery.

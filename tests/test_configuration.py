@@ -24,7 +24,7 @@ class TestConfiguration(unittest.TestCase):
                 client = DatabaseClient()
             with patch.dict(os.environ, {"SIFH_DB_PATH": second}):
                 other = DatabaseClient()
-                with TestClient(create_app()) as api:
+                with TestClient(create_app(api_config=ApiConfig(local_development=True))) as api:
                     self.assertEqual(api.get("/api/issues").json(), [])
             self.assertEqual(client.config.database_path, Path(first))
             self.assertEqual(other.config.database_path, Path(second))
@@ -80,7 +80,8 @@ class TestConfiguration(unittest.TestCase):
     @patch("scripts.main.uvicorn.run")
     def test_server_uses_api_config(self, run):
         ApiServer(ApiConfig(host="127.0.0.1", port=8123)).run()
-        run.assert_called_once_with("ui_backend.bridge:app", host="127.0.0.1", port=8123)
+        run.assert_called_once_with("ui_backend.bridge:app", host="127.0.0.1", port=8123,
+                                    proxy_headers=False, access_log=False, ssl_certfile=None, ssl_keyfile=None)
 
     def test_git_client_uses_explicit_config(self):
         with tempfile.TemporaryDirectory() as directory:

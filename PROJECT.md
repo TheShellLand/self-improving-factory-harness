@@ -162,7 +162,7 @@ recovery-versus-write races without changing parent files/index on refusal.
 - [x] Expose interactive API documentation at `/docs`.
 - [ ] Build the browser dashboard, chat/report form, and task selection controls (Phase 13).
 - [ ] Build browser recovery controls (Phase 13).
-- [ ] Implement production authentication and deployment policy (Phase 14).
+- [x] Implement production authentication and deployment policy (Phase 14; execution-stop integration remains separate).
 
 Evidence: `tests/test_ui_bridge.py` and recovery API tests in
 `tests/test_recovery.py`. Empty frontend files do not count as a completed UI.
@@ -493,7 +493,7 @@ Build required pieces alongside Phases 9–13, before unattended deployment.
 
 - [x] Define the [operator authorization acceptance contract](docs/operator_authorization.md), covering permissions, browser requests, and audit requirements.
 - [x] Define the [execution-stop verification acceptance contract](docs/execution_stop.md), covering durable identities, launch fencing, and termination evidence.
-- [ ] Implement production operator authentication and authorization.
+- [x] Implement production operator authentication and authorization.
 - [ ] Implement a host verifier confirming both parent execution and child
   containers have stopped.
 - [ ] Connect the verifier and authorization to the existing recovery service.
@@ -506,6 +506,25 @@ Build required pieces alongside Phases 9–13, before unattended deployment.
 - [ ] Implement backup/restore for SQLite and Git revisions referenced by audit records.
 - [ ] Restore into a separate environment and verify issues, sessions, strategy
   versions, and referenced commits.
+
+Operator authentication uses environment-owned bearer credential records with
+explicit permissions, finite expiry and revocation. Protected API operations
+fail closed by default; actor/proxy headers and request-body actors cannot grant
+identity. TLS is required unless explicitly permitted for a local boundary.
+Cookies are not authentication, origins are checked, access logs are disabled,
+and tokens are not included in audit/model context. Successful issue/vote writes
+include their authenticated actor in the same transaction as their audit signal;
+denied/inspection audit failures do not grant access. Ten authentication/API tests
+cover all existing protected routes and failure boundaries; all 200 tests pass.
+`scripts.check_operator_api` verified seven real local TLS checks, including
+allowed/denied mutations, revocation on configuration reload, and missing-config
+refusal, retaining source hashes and evidence in
+`/tmp/sifh-operator-tls-final-20261114`. Production execution-stop/recovery
+integration and browser operation remain separate tasks.
+The `--docker` demonstration repeated all seven checks against the fresh API
+image, verified the container's API source hashes, and retained state across
+credential revocation/configuration reload. All three API containers were proven
+removed; evidence is in `/tmp/sifh-operator-container-tls-20261114`.
 
 ## Verification and next work
 

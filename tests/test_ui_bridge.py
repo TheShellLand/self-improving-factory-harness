@@ -4,7 +4,12 @@ from tempfile import TemporaryDirectory
 import unittest
 from fastapi.testclient import TestClient
 from core.database import initialize_database
-from ui_backend.bridge import create_app
+from ui_backend.bridge import create_app as build_app
+from core.config import ApiConfig
+
+
+def create_app(*args, **kwargs):
+    return build_app(*args, api_config=ApiConfig(local_development=True), **kwargs)
 
 
 class TestUIBridge(unittest.TestCase):

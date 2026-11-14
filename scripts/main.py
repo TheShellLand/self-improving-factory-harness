@@ -8,7 +8,9 @@ class ApiServer:
         self.config = config if config is not None else ApiConfig()
 
     def run(self):
-        uvicorn.run("ui_backend.bridge:app", host=self.config.host, port=self.config.port)
+        uvicorn.run("ui_backend.bridge:app", host=self.config.host, port=self.config.port,
+                    proxy_headers=False, access_log=False,
+                    ssl_certfile=self.config.tls_cert_file, ssl_keyfile=self.config.tls_key_file)
 
 
 def main():

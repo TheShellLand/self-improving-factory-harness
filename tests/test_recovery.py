@@ -10,7 +10,12 @@ from core.database import connect, initialize_database
 from core.gatekeeper import GatekeeperVault
 from core.recovery import RecoveryService
 from core.vault import Vault
-from ui_backend.bridge import create_app
+from ui_backend.bridge import create_app as build_app
+from core.config import ApiConfig
+
+
+def create_app(*args, **kwargs):
+    return build_app(*args, api_config=ApiConfig(local_development=True), **kwargs)
 
 
 class SimulatedCrash(BaseException):

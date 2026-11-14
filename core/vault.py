@@ -27,10 +27,12 @@ class Vault:
         with self.database.connect() as connection:
             self._record(connection, pulse)
 
-    def create_issue(self, report):
+    def create_issue(self, report, *, actor=None):
         issue_id = str(uuid4())
         pulse = SignalPulse(source_agent="bridge", payload={"issue_id": issue_id, **report},
                             viewport=report.get("client_viewport") or {})
+        if actor is not None:
+            pulse.payload.update(actor=actor, operation="issue.submit", outcome="ALLOWED")
         with self.database.connect() as connection:
             connection.execute(
                 "INSERT INTO issues VALUES (?, ?, ?, 'OPEN', ?, ?)",
@@ -44,7 +46,7 @@ class Vault:
             return [dict(row) for row in connection.execute(
                 "SELECT * FROM issues ORDER BY priority_score DESC, issue_id LIMIT 100")]
 
-    def vote(self, issue_id, delta):
+    def vote(self, issue_id, delta, *, actor=None):
         if delta not in (-1, 1):
             raise ValueError("Votes must be +1 or -1")
         with self.database.connect() as connection:
@@ -53,8 +55,10 @@ class Vault:
                 "WHERE issue_id = ? AND status IN ('OPEN', 'WAITING')", (delta, issue_id))
             if not cursor.rowcount:
                 raise ValueError("Issue is missing or no longer queued")
-            self._record(connection, SignalPulse(source_agent="bridge", payload={
-                "issue_id": issue_id, "vote": delta}))
+            payload = {"issue_id": issue_id, "vote": delta}
+            if actor is not None:
+                payload.update(actor=actor, operation="issue.vote", outcome="ALLOWED")
+            self._record(connection, SignalPulse(source_agent="bridge", payload=payload))
 
     def claim_next(self):
         """Claim one issue across all workers; leave interrupted runs visible."""

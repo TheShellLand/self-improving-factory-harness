@@ -43,11 +43,18 @@ class HotLoaderConfig:
 
 
 class ApiConfig:
-    def __init__(self, host=None, port=None):
+    def __init__(self, host=None, port=None, *, local_development=False):
         self.host = host if host is not None else environ("SIFH_API_HOST", "0.0.0.0")
         self.port = int(port if port is not None else environ("SIFH_API_PORT", 8000))
         if not 1 <= self.port <= 65535:
             raise ValueError("API port must be between 1 and 65535")
+        if type(local_development) is not bool:
+            raise ValueError("Local development must be explicitly selected")
+        self.local_development = local_development
+        self.tls_cert_file = os.getenv("SIFH_TLS_CERT_FILE")
+        self.tls_key_file = os.getenv("SIFH_TLS_KEY_FILE")
+        if bool(self.tls_cert_file) != bool(self.tls_key_file):
+            raise ValueError("Configure both TLS certificate and key paths")
 
 
 class PiAgentConfig:

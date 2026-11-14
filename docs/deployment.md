@@ -7,10 +7,13 @@ or browser dashboard. See [runtime verification](runtime_guide.md) and
 
 ## Startup configuration
 
-`ApiConfig` has been restored and the regression suite passes. Rebuild the image
-from this checkout before deploying; an older image does not include the fix.
+Rebuild from this checkout before deploying. Protected API routes now require
+configured expiring bearer credentials and explicit permissions. Without
+`SIFH_OPERATOR_CREDENTIALS`, protected operations return 503; they do not become
+public. See [operator authorization](operator_authorization.md) for its JSON
+credential-record schema and permission names. Health and schema endpoints are public.
 
-Verified on 2026-11-01 using `bash build.sh` and a new container with an isolated
+Historical startup verification on 2026-11-01 used `bash build.sh` and a new container with an isolated
 data volume and a randomly assigned localhost port. Startup completed;
 `GET /api/issues` returned HTTP 200 with `[]`, and `GET /openapi.json` returned
 HTTP 200. The temporary container and its anonymous data volume were removed.
@@ -47,6 +50,11 @@ starting its replacement. Provider credential names are unchanged.
 | `SIFH_CLEANUP_TIMEOUT` | Docker cleanup timeout, seconds | `10`; finite and positive |
 | `SIFH_POLL_INTERVAL` | Configuration loader interval, seconds | `5`; finite and positive |
 | `DOCKER_HOST` | Docker client endpoint | Inherited environment unless an explicit socket is supplied |
+| `SIFH_OPERATOR_CREDENTIALS` | Secret JSON credential registry | Required for protected operations; no default credentials |
+| `SIFH_OPERATOR_ORIGINS` | Additional allowed browser origins | JSON list, default `[]`; same-origin requests are permitted |
+| `SIFH_OPERATOR_ALLOW_HTTP` | Explicit local HTTP boundary | Default `false`; production transport uses TLS |
+| `SIFH_TLS_CERT_FILE` | TLS certificate path | Configure with the key path for HTTPS |
+| `SIFH_TLS_KEY_FILE` | TLS private-key path | Retrieved through config from environment; keep secret material out of the image |
 
 The execution and polling settings do not start workers. The API container needs
 neither the Docker socket nor a writable mount of this repository. Model-client
@@ -58,15 +66,17 @@ Run from the repository root with Docker running. Use the documented build helpe
 
 ```sh
 bash build.sh
-docker run -d --name sifh-api --restart unless-stopped -p 127.0.0.1:8000:8000 -e SIFH_DB_PATH=/data/history_vault.db -e SIFH_API_HOST=0.0.0.0 -e SIFH_API_PORT=8000 -v sifh-data:/data sifh_runtime
+docker run -d --name sifh-api --restart unless-stopped -p 127.0.0.1:8000:8000 -e SIFH_DB_PATH=/data/history_vault.db -e SIFH_API_HOST=0.0.0.0 -e SIFH_API_PORT=8000 -e SIFH_OPERATOR_CREDENTIALS -e SIFH_TLS_CERT_FILE=/run/tls/certificate.pem -e SIFH_TLS_KEY_FILE=/run/tls/key.pem -v /path/to/certificate.pem:/run/tls/certificate.pem:ro -v /path/to/key.pem:/run/tls/key.pem:ro -v sifh-data:/data sifh_runtime
 ```
 
 The API binds inside the container; the published port binds only to the host's
-loopback interface. The current API does not provide production authentication
-for ordinary issue mutations. Keep access local until authentication and a
-deployment access policy are implemented. Recovery mutations remain disabled
-unless the host supplies both recovery and operator-authorization callbacks;
-setting an environment variable alone does not enable them.
+loopback interface. Supply the certificate/key paths and load the credential JSON
+from the host secret manager before this command. Credential values are passed
+by environment name, never embedded in command arguments or the image. TLS is
+required by default, proxy headers and access logs are disabled, and origin and
+permission checks apply to direct API requests as well as browser requests.
+Recovery additionally needs a configured host execution-stop service; credentials
+alone cannot enable recovery or override unknown worker state.
 
 On startup, the API initializes missing tables and supported schema upgrades.
 The named volume retains the database when the container is replaced. Reuse the
@@ -77,12 +87,24 @@ Check startup and API access:
 
 ```sh
 docker logs --tail 100 sifh-api
-curl --fail http://127.0.0.1:8000/api/issues
-curl --fail http://127.0.0.1:8000/openapi.json
+curl --fail --cacert /path/to/certificate.pem https://localhost:8000/healthz
+curl --fail --cacert /path/to/certificate.pem https://localhost:8000/openapi.json
 ```
 
-The issues endpoint should return a JSON list. These checks establish API
-availability, not live agent operation or recovery readiness.
+These public endpoints establish availability/schema access. An API client must
+send an Authorization Bearer header for protected routes; for example `/api/issues`
+requires `audit.read`. Missing/expired/revoked credentials return 401, insufficient
+permission or invalid transport/origin returns 403, and unavailable configuration
+returns 503. Reload/restart the service after changing its secret environment to
+rotate/revoke credentials. Do not pass tokens in URLs, commit them, or add them to
+agent context. The browser interface uses the same backend checks.
+
+For a self-contained TLS verification using synthetic credentials and isolated
+state, run `PYTHONPATH=. python -m scripts.check_operator_api /path/to/new-evidence`.
+Add `--docker` after `bash build.sh` to test the actual image. The helper generates
+a fixture CA, verifies hostname/certificate trust, tests allowed/denied mutations,
+revocation after reload, and missing-config refusal. It never exports bearer values,
+and verifies container cleanup when using Docker. It does not start a model worker.
 
 ## Stop and replace
 

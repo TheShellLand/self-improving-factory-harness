@@ -555,7 +555,7 @@ Uses Phases 11–12 and Phase 14's authentication support.
 
 - [x] Build task submission, chat/report forms, priority, and explicit task selection.
 - [x] Display live progress, audit history, and reasons work is blocked.
-- [ ] Display proposed changes, verification results, and resulting commits.
+- [x] Display proposed changes, verification results, and resulting commits.
 - [ ] Connect pause/resume, recovery, and retry controls to the backend.
 - [ ] Display strategy updates and their evaluation results.
 - [ ] Enforce backend authorization for browser actions and direct API requests.

@@ -1,5 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
 import json
+import sqlite3
 from pathlib import Path
 import unittest
 from unittest.mock import patch
@@ -8,6 +9,7 @@ from core.commit_service import CommitService
 from core.coordinator import Coordinator, ExecutionOutcome, FileChange
 from core.evolution import EvolutionEngine
 from core.hotloader import HotLoaderModule
+from core.operator_views import OperatorViewClient
 from core.recovery import RecoveryService
 from test_verification_evidence import VerificationFixture
 
@@ -19,6 +21,20 @@ class InterruptedPromotion(BaseException):
 class VerifiedPromotionTests(VerificationFixture, unittest.IsolatedAsyncioTestCase):
     def service(self):
         return CommitService(self.db, self.git, verification=self.client)
+
+    async def test_console_binds_immutable_diff_checks_and_resulting_commit(self):
+        service = self.service()
+        identifier = await service.verify(self.session, "Proposed", self.changes)
+        sha = service.apply(self.session, "Proposed", self.changes, verification_id=identifier)
+        detail = OperatorViewClient(self.db, gatekeeper=self.git).verification(identifier)
+        self.assertEqual(detail["commit_sha"], sha)
+        self.assertEqual(detail["proposal_status"], "APPLIED")
+        self.assertEqual(detail["decision"], "ACCEPTED")
+        self.assertIn("-before", detail["diffs"][0]["diff"])
+        self.assertIn("+after", detail["diffs"][0]["diff"])
+        with self.vault.database.connect() as connection:
+            with self.assertRaises(sqlite3.IntegrityError):
+                connection.execute("UPDATE proposal_sources SET changes = '[]'")
 
     async def test_default_service_refuses_unverified_source_changes(self):
         service = CommitService(self.db, self.git)

@@ -211,9 +211,9 @@ automatically started daemon; local tests do not establish live autonomy.
 - [x] Validate structured results and file proposals before returning them to the coordinator.
 - [x] Test malformed output, disconnects, and agent failure without inventing success.
 - [x] Process one issue with a live agent and retain its events and final result.
-- [ ] Ensure agent loops continuously until `/goal` state requirements are met before declaring a multi-step goal
+- [x] Ensure agent loops continuously until `/goal` state requirements are met before declaring a multi-step goal
   completed.
-- [x] Add bounded text and source goal runners with host-selected verifiers, durable state and retained iterations; live correction is verified below. The `/goal` operator interface remains pending.
+- [x] Add bounded text and source goal runners with host-selected verifiers, durable state and retained iterations; the browser `/goal` operator interface is verified in Phase 13.
 - [x] Distinguish goal deadline expiry from transport/storage timeouts, and verify cleanup, final-summary revalidation, verifier rejection, and no-progress stopping with injected runners.
 - [x] Add opt-in durable text-goal admission and versioned progress tied to active claims, rejecting duplicate starts and stale updates with atomic audit writes.
 - [x] Demonstrate live text-goal correction across two iterations with durable host verification and retained pi events using `scripts.check_live_pi --goal`.

@@ -86,4 +86,4 @@ class GoalStore:
                 raise ValueError("Final source artifacts differ from the verified goal candidate")
         self.append(session_id, row["goal_id"], row["version"],
                     {"goal_stop": "verified", "commit_sha": commit_sha, "verification_id": verification_id,
-                     "source_candidate": candidate})
+                     "source_candidate": candidate, "iteration": progress.get("iteration")})

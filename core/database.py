@@ -94,6 +94,13 @@ class DatabaseClient:
             connection.execute("CREATE TABLE IF NOT EXISTS proposal_verifications ("
                                "verification_id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES agent_sessions(session_id), "
                                "manifest_hash TEXT NOT NULL, evidence_hash TEXT NOT NULL, evidence TEXT NOT NULL)")
+            connection.execute("CREATE TABLE IF NOT EXISTS proposal_sources ("
+                               "verification_id TEXT PRIMARY KEY REFERENCES proposal_verifications(verification_id), "
+                               "changes TEXT NOT NULL, changes_hash TEXT NOT NULL)")
+            for operation in ("UPDATE", "DELETE"):
+                connection.execute(f"CREATE TRIGGER IF NOT EXISTS immutable_proposal_sources_{operation.lower()} "
+                                   f"BEFORE {operation} ON proposal_sources BEGIN "
+                                   "SELECT RAISE(ABORT, 'Proposal sources are immutable'); END")
             for operation in ("UPDATE", "DELETE"):
                 connection.execute(f"CREATE TRIGGER IF NOT EXISTS immutable_verification_{operation.lower()} "
                                    f"BEFORE {operation} ON proposal_verifications BEGIN "
@@ -137,6 +144,23 @@ class DatabaseClient:
                 connection.execute(f"CREATE TRIGGER IF NOT EXISTS immutable_restore_mapping_{operation.lower()} "
                                    f"BEFORE {operation} ON restore_mappings BEGIN "
                                    "SELECT RAISE(ABORT, 'Restore mapping is immutable'); END")
+            connection.execute("CREATE TABLE IF NOT EXISTS issue_goal_policies ("
+                               "issue_id TEXT PRIMARY KEY REFERENCES issues(issue_id), policy_id TEXT NOT NULL, "
+                               "policy TEXT NOT NULL, policy_hash TEXT NOT NULL)")
+            for operation in ("UPDATE", "DELETE"):
+                connection.execute(f"CREATE TRIGGER IF NOT EXISTS immutable_issue_goal_{operation.lower()} "
+                                   f"BEFORE {operation} ON issue_goal_policies BEGIN "
+                                   "SELECT RAISE(ABORT, 'Admitted goal policy is immutable'); END")
+            connection.execute("CREATE TABLE IF NOT EXISTS issue_messages ("
+                               "message_id TEXT PRIMARY KEY, issue_id TEXT NOT NULL REFERENCES issues(issue_id), "
+                               "actor TEXT NOT NULL, body TEXT NOT NULL, created_at REAL NOT NULL)")
+            connection.execute("CREATE TABLE IF NOT EXISTS strategy_evaluations ("
+                               "evaluation_id TEXT PRIMARY KEY, proposal_version INTEGER, report TEXT NOT NULL, "
+                               "manifest TEXT NOT NULL, manifest_hash TEXT NOT NULL)")
+            for operation in ("UPDATE", "DELETE"):
+                connection.execute(f"CREATE TRIGGER IF NOT EXISTS immutable_strategy_evaluation_{operation.lower()} "
+                                   f"BEFORE {operation} ON strategy_evaluations BEGIN "
+                                   "SELECT RAISE(ABORT, 'Evaluation summary is immutable'); END")
 
 
 def connect(database_path=None):

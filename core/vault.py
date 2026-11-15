@@ -27,7 +27,7 @@ class Vault:
         with self.database.connect() as connection:
             self._record(connection, pulse)
 
-    def create_issue(self, report, *, actor=None):
+    def create_issue(self, report, *, actor=None, goal_policy=None):
         issue_id = str(uuid4())
         pulse = SignalPulse(source_agent="bridge", payload={"issue_id": issue_id, **report},
                             viewport=report.get("client_viewport") or {})
@@ -38,6 +38,12 @@ class Vault:
                 "INSERT INTO issues VALUES (?, ?, ?, 'OPEN', ?, ?)",
                 (issue_id, report["title"], json.dumps(report, allow_nan=False),
                  report.get("priority", 10.0), json.dumps(report.get("client_viewport", {}))))
+            if goal_policy is not None:
+                from core.proposal_verification import ProposalCheckoutClient
+                policy_hash = ProposalCheckoutClient.digest(goal_policy["policy"])
+                connection.execute("INSERT INTO issue_goal_policies VALUES (?, ?, ?, ?)",
+                    (issue_id, goal_policy["policy_id"], json.dumps(goal_policy["policy"], allow_nan=False), policy_hash))
+                pulse.payload["admitted_goal"] = {"policy_id": goal_policy["policy_id"], "policy_hash": policy_hash}
             self._record(connection, pulse)
         return issue_id
 
@@ -59,6 +65,23 @@ class Vault:
             if actor is not None:
                 payload.update(actor=actor, operation="issue.vote", outcome="ALLOWED")
             self._record(connection, SignalPulse(source_agent="bridge", payload=payload))
+
+    def append_message(self, issue_id, body, *, actor):
+        if not isinstance(body, str) or not body.strip() or len(body.encode()) > 65536 or not actor:
+            raise ValueError("A bounded message and authenticated operator are required")
+        identifier = str(uuid4())
+        with self.database.connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            if not connection.execute("SELECT 1 FROM issues WHERE issue_id = ? AND status IN ('OPEN', 'WAITING')", (issue_id,)).fetchone():
+                raise ValueError("Messages can be added to queued tasks; submit a new follow-up once execution starts")
+            used = connection.execute("SELECT COUNT(*), COALESCE(SUM(length(CAST(body AS BLOB))), 0) FROM issue_messages WHERE issue_id = ?", (issue_id,)).fetchone()
+            if used[0] >= 20 or used[1] + len(body.encode()) > 65536:
+                raise ValueError("Queued conversation budget exceeded; submit a separate task")
+            connection.execute("INSERT INTO issue_messages VALUES (?, ?, ?, ?, ?)", (identifier, issue_id, actor, body, time.time()))
+            self._record(connection, SignalPulse(source_agent="bridge", action_type="INPUT",
+                payload={"issue_id": issue_id, "message_id": identifier, "message": body, "actor": actor,
+                         "operation": "issue.message", "outcome": "ALLOWED"}))
+        return identifier
 
     def claim_next(self, *, scheduler_owner=None, ownership_version=None):
         """Claim one issue across all workers; leave interrupted runs visible."""
@@ -106,7 +129,12 @@ class Vault:
             self._record(connection, SignalPulse(action_type="ACTION_START", payload={
                 "issue_id": row["issue_id"], "session_id": session_id,
                 "scheduler_owner": scheduler_owner, "ownership_version": ownership_version}))
-            return dict(row), session_id
+            issue = dict(row)
+            messages = [dict(message) for message in connection.execute(
+                "SELECT actor, body, created_at FROM issue_messages WHERE issue_id = ? ORDER BY created_at, message_id", (row["issue_id"],))]
+            if messages:
+                issue["operator_messages"] = messages
+            return issue, session_id
 
     def session_strategy(self, session_id):
         from core.strategy_activation import StrategySnapshotClient

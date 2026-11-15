@@ -44,7 +44,8 @@ default command starts the API. A host orchestrator needs Docker CLI access and
 access to the Docker daemon; child containers do not receive the Docker socket.
 The image does not bundle pi. A host RPC client is available; see
 [pi client](pi_client.md). The separate [Docker RPC client](docker_rpc.md) has
-offline lifecycle verification; container inference and production recovery remain pending.
+offline lifecycle verification and a separate live inference helper. Supervised
+recovery uses durable identities and a launch fence; see the respective guides.
 
 ## Verification
 
@@ -87,8 +88,9 @@ PYTHONPATH=. python -m scripts.test_vault_write
 Tests use disposable state and mock Docker execution. The coordinator integration
 test uses a deterministic runner, real temporary Git, and real temporary SQLite.
 It does not prove the live autonomous loop is operational. Live container issue
-execution, live strategy comparisons, continuous scheduling, and production
-recovery are unfinished. The [reflection client](reflection_client.md) and host
+execution, supervised recovery and durable scheduling have separate real checks;
+live strategy comparisons and browser operation remain unfinished.
+The [reflection client](reflection_client.md) and host
 PiRunner adapter exist; see
 [pi client verification](pi_client.md) for its separate live arithmetic check.
 

@@ -3,6 +3,8 @@ import asyncio
 import json
 import os
 import re
+import io
+import tarfile
 from uuid import uuid4
 
 from core.config import PiAgentConfig, DockerConfig
@@ -30,7 +32,7 @@ class DockerRpcRunner:
 
 class DockerRpcConfig(PiAgentConfig):
     def __init__(self, *, image=None, network="none", credential_names=(),
-                 max_output_bytes=16777216, **kwargs):
+                 max_output_bytes=16777216, provider_config=None, **kwargs):
         super().__init__(**kwargs)
         self.image = image if image is not None else os.getenv("SIFH_AGENT_IMAGE", "sifh_agent")
         if not isinstance(self.image, str) or not self.image.strip() or self.image.startswith("-") or "\0" in self.image:
@@ -46,12 +48,23 @@ class DockerRpcConfig(PiAgentConfig):
         self.network = network
         self.credential_names = tuple(credential_names)
         self.max_output_bytes = max_output_bytes
+        self.provider_config = provider_config
+        if provider_config is not None:
+            from core.docker_provider import DockerProviderConfig
+            if (not isinstance(provider_config, DockerProviderConfig) or provider_config.provider != self.provider
+                    or provider_config.model != self.model):
+                raise ValueError("Container provider settings must match the selected model")
+            self.credential_names = tuple(dict.fromkeys((*self.credential_names, provider_config.credential_name)))
 
     def credentials(self):
         values = {name: os.getenv(name) for name in self.credential_names}
         if any(value is None for value in values.values()):
             raise ValueError("A required provider credential is missing")
         return values
+
+    def argv(self):
+        args = super().argv()
+        return args + ["--thinking", "off"] if self.provider_config is not None else args
 
     def create_argv(self, name, session_id):
         args = ["docker", "create", "--name", name, "--label", f"sifh.session={session_id}",
@@ -83,11 +96,17 @@ class DockerRpcClient(PiClient):
         self.vault.record(SignalPulse(source_agent="docker-rpc", action_type="OBSERVATION",
             payload={**payload, "session_id": self.session_id}))
 
-    async def _command(self, *args, env=None):
+    async def _command(self, *args, env=None, input_bytes=None):
         process = await asyncio.create_subprocess_exec("docker", *args,
-            env=env or self.docker_config.environment(), stdout=asyncio.subprocess.PIPE,
+            env=env or self.docker_config.environment(),
+            stdin=asyncio.subprocess.PIPE if input_bytes is not None else asyncio.subprocess.DEVNULL,
+            stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL)
         try:
+            if input_bytes is not None:
+                process.stdin.write(input_bytes)
+                await process.stdin.drain()
+                process.stdin.close()
             output = bytearray()
             while chunk := await process.stdout.read(8192):
                 output.extend(chunk)
@@ -97,6 +116,22 @@ class DockerRpcClient(PiClient):
             return process.returncode, bytes(output)
         finally:
             await self._reap(process)
+
+    async def _install_provider(self, name):
+        provider = self.config.provider_config
+        if provider is None:
+            return
+        data = provider.encoded()
+        if len(data) > 8192:
+            raise ValueError("Provider definition exceeds the host budget")
+        buffer = io.BytesIO()
+        with tarfile.open(fileobj=buffer, mode="w") as archive:
+            entry = tarfile.TarInfo("models.json")
+            entry.size, entry.uid, entry.gid, entry.mode = len(data), 1000, 1000, 0o600
+            archive.addfile(entry, io.BytesIO(data))
+        code, _ = await self._command("cp", "-a", "-", name + ":/home/node/.pi/agent/", input_bytes=buffer.getvalue())
+        if code:
+            raise PiAgentError("Could not install bounded custom provider settings")
 
     async def _read(self, process):
         # Count wire bytes, including responses, before JSON decoding.
@@ -180,6 +215,7 @@ class DockerRpcClient(PiClient):
                         raise PiAgentError("Could not inspect created container")
                     self._record(container_name=name, container_id=output.decode().strip(),
                                  image_id=image.decode().strip(), phase="CREATED")
+                    await self._install_provider(name)
                     process = await asyncio.create_subprocess_exec("docker", "start", "-ai", name,
                         env=self.docker_config.environment(), stdin=asyncio.subprocess.PIPE,
                         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,

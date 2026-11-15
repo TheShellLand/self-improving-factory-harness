@@ -282,7 +282,7 @@ Depends on Phase 8.
 - [x] Confirm child termination on cancellation.
 - [x] Test success, failure, timeout, cancellation, and failed cleanup; block work
   for recovery when termination is uncertain (mocked failures plus real offline lifecycle checks).
-- [ ] Run one submitted issue in a real container with session-linked events and
+- [x] Run one submitted issue in a real container with session-linked events and
   a final result, without code promotion.
 
 Transport evidence (2026-11-09): `DockerRpcClient` reuses pi settlement and result
@@ -301,6 +301,19 @@ UNCERTAIN even after an absence check; production stop/recovery adapters and
 real-daemon fault injection remain pending. No container inference
 was claimed: no provider credentials are present in the invoking environment,
 and custom host pi model configuration is deliberately not mounted into children.
+
+Live container inference passed on 2026-11-14 through
+`scripts.check_live_container`: session `6dec51de-4b36-4c1c-adc2-22ce6488fda8`
+returned summary `42` with 153 retained pi events in 9.599 seconds. It used
+`ollama_gpu_1080ti_tailscale` / `gemma4:12b`, an environment-only placeholder key
+for the unauthenticated local endpoint, and a minimal copied provider definition;
+no host authentication directory or checkout was mounted. All child and RPC
+records are STOPPED and no code proposal was created. Evidence is retained in
+`/tmp/sifh-live-container-retry-20261114/{vault.db,evidence.json}`. The preceding
+attempt using the former `local` alias failed with model-not-found; its events and
+cleanup remain in `/tmp/sifh-live-container-20261114`. Three provider tests verify
+exact environment values, strict settings and the bounded reference-only archive;
+all 219 regression tests pass. This duration is not event transport latency.
 
 ### Phase 10 — Verify proposed code before applying it
 

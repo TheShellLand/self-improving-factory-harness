@@ -1,7 +1,7 @@
 FROM node:24-bookworm-slim
 RUN npm install --global @earendil-works/pi-coding-agent@1.4.0 \
     && npm cache clean --force
-RUN mkdir -p /workspace && chown node:node /workspace
+RUN mkdir -p /workspace /home/node/.pi/agent && chown -R node:node /workspace /home/node/.pi
 USER node
 WORKDIR /workspace
 ENTRYPOINT ["pi"]

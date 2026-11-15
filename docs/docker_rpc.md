@@ -109,7 +109,8 @@ create plus proven absence permits STOPPED. Failed/interrupted creation or uncer
 cleanup records UNCERTAIN and raises `ExecutionUncertain`, preserving the
 coordinator's RUNNING claim. Claims also inspect the durable Docker table so an
 incorrectly finalized session cannot release admission. There is no automatic
-uncertainty-clearing API; production authorized stop/recovery integration is pending.
+uncertainty-clearing shortcut; supervised attempts use the separate authenticated
+[execution-stop recovery](execution_stop.md) path.
 
 After building the agent, run:
 
@@ -120,3 +121,26 @@ PYTHONPATH=. python -m scripts.check_docker_rpc /path/to/new-evidence --lifecycl
 This performs real offline RPC, then exercises timeout and cancellation by
 deliberately stalling the host after successful RPC, and verifies STOPPED for each
 child. It saves a separate vault and evidence export. It never invokes a model.
+
+For a custom OpenAI-compatible endpoint, use `DockerProviderConfig` and pass it
+as `provider_config` to `DockerRpcConfig` with the matching provider/model.
+It requires a base URL without embedded credentials and an environment credential
+name. Config classes retrieve the exact environment value; only the name is
+passed in Docker argv and referenced in the copied `models.json`. The file
+contains one text model and bounded token limits, with thinking disabled. It
+copies no host configuration or stored authentication and is removed with the
+child. Credentials remain required from the environment even for a local server
+that accepts a harmless placeholder value.
+
+After building the agent, run one live issue in a new evidence directory:
+
+```sh
+PYTHONPATH=. python -m scripts.check_live_container /tmp/new-live-evidence \
+  --provider local-provider --model available-model \
+  --base-url http://model-host:11434/v1 --credential-name MODEL_API_KEY
+```
+
+Set `MODEL_API_KEY` in the invoking environment. The helper retains failed and
+successful attempt evidence, source hashes, the declared provider definition,
+child identity and session-linked events. It requires summary `42`, no proposal
+and verified cleanup. It does not promote code or measure one-way event latency.

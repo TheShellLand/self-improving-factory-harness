@@ -82,6 +82,11 @@ model API credential consumer yet.
 
 ## Dependency behavior
 
+The inspected automonisaur OllamaClient calls Ollama directly and does not expose
+pi's RPC protocol or container provider-file provisioning. SIFH retains pi and
+adds a minimal custom-provider config containing only a base URL, text model
+limits and an environment-variable reference. It copies no host auth/config tree.
+
 No scheduler or locking integration exists in the inspected automonisaur tree.
 The scheduler reuses SIFH's transaction-owned claims and execution fence client;
 it does not introduce a second queue or infer termination from heartbeats.

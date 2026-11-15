@@ -53,6 +53,33 @@ class ExecutionStopClient:
         self._local = threading.local()
 
     @contextmanager
+    def inspection_guard(self, session_id):
+        """Read-only backup assessment; caller must exclude all DB writers.
+
+        Hold this session's real launch lock for the entire capture. This is
+        not a recovery grant: it never fences durable state or permits finalize.
+        """
+        if not self.database.fence.exclusive_held:
+            raise RuntimeError("Read-only stop inspection requires database capture exclusion")
+        with self.supervisor.fences.hold(session_id):
+            with self.database.connect() as connection:
+                row = connection.execute("SELECT * FROM execution_owners WHERE session_id = ?", (session_id,)).fetchone()
+            if row is None or row["host_id"] != self.supervisor.config.host_id:
+                raise RuntimeError("Execution owner is missing or belongs to another host")
+            active = getattr(self._local, "active", {})
+            evidence = {"session_id": session_id, "inspected_at": time.time(),
+                        "owner_id": row["owner_id"], "version": row["version"],
+                        "readonly_capture": True, "decision": False, "reason": "Not inspected"}
+            active[session_id] = evidence
+            self._local.active = active
+            try:
+                if self(session_id) is not True:
+                    raise RuntimeError("Execution termination is uncertain during capture")
+                yield evidence
+            finally:
+                active.pop(session_id, None)
+
+    @contextmanager
     def guard(self, session_id, actor, reason):
         if not isinstance(actor, str) or not actor.strip() or not isinstance(reason, str) or not reason.strip():
             raise ValueError("Stop fencing requires an operator and reason")
@@ -85,7 +112,7 @@ class ExecutionStopClient:
                 row = connection.execute("SELECT * FROM execution_owners WHERE session_id = ?", (session_id,)).fetchone()
                 children = connection.execute("SELECT * FROM execution_children WHERE session_id = ? ORDER BY child_id",
                                               (session_id,)).fetchall()
-                if (row is None or not row["fenced"] or row["host_id"] != self.supervisor.config.host_id
+                if (row is None or not (row["fenced"] or evidence.get("readonly_capture")) or row["host_id"] != self.supervisor.config.host_id
                         or row["owner_id"] != evidence["owner_id"] or row["version"] != evidence["version"]):
                     raise RuntimeError("Execution ownership changed")
                 identity = json.loads(row["identity"])
@@ -128,7 +155,7 @@ class ExecutionStopClient:
 
     def finalize(self, connection, session_id):
         evidence = getattr(self._local, "active", {}).get(session_id)
-        if evidence is None or evidence["decision"] is not True:
+        if evidence is None or evidence["decision"] is not True or evidence.get("readonly_capture"):
             raise RuntimeError("No current fenced stop proof")
         connection.execute("UPDATE execution_owners SET state = 'STOPPED' WHERE session_id = ? AND fenced = 1",
                            (session_id,))

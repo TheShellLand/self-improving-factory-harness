@@ -92,12 +92,21 @@ class RecoveryService:
                         or accepted["snapshot"] != expected or accepted["session_id"] != row["session_id"]
                         or accepted["decision"] != "ACCEPTED"):
                     raise ValueError("Verified proposal evidence does not match recovery")
-            self.gatekeeper.verify_recovery(snapshot, commit_sha)
+            inspected_snapshot = dict(snapshot)
+            mapping_id = None
+            if snapshot["repository"] != str(self.gatekeeper.root):
+                mapping = connection.execute("SELECT mapping_id FROM restore_mappings WHERE original_repository = ? "
+                    "AND restored_repository = ?", (snapshot["repository"], str(self.gatekeeper.root))).fetchall()
+                if len(mapping) != 1:
+                    raise ValueError("Recovery requires an explicit audited restore mapping")
+                mapping_id = mapping[0][0]
+                inspected_snapshot["repository"] = str(self.gatekeeper.root)
+            self.gatekeeper.verify_recovery(inspected_snapshot, commit_sha)
             status = "APPLIED" if commit_sha else "FAILED"
             connection.execute("UPDATE commit_proposals SET status = ?, commit_sha = ?, error = ? WHERE proposal_id = ?",
                                (status, commit_sha, None if commit_sha else reason, proposal_id))
             self._audit(connection, row["session_id"], actor, reason, "resolve_proposal",
-                        proposal_id=proposal_id, status=status, commit_sha=commit_sha)
+                        proposal_id=proposal_id, status=status, commit_sha=commit_sha, restore_mapping_id=mapping_id)
             self._finalize_stop(connection, row["session_id"])
 
     def fail_session(self, session_id, *, actor, reason):

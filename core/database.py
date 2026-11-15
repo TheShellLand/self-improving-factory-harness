@@ -2,6 +2,7 @@
 import sqlite3
 from contextlib import contextmanager
 from core.config import DatabaseConfig
+from core.database_fence import DatabaseFenceClient
 
 
 class DatabaseClient:
@@ -9,9 +10,16 @@ class DatabaseClient:
         if database_path is not None and config is not None:
             raise ValueError("Pass a database path or config, not both")
         self.config = config if config is not None else DatabaseConfig(database_path)
+        self.fence = DatabaseFenceClient(self.config.database_path)
 
     @contextmanager
     def connect(self):
+        with self.fence.shared():
+            with self._connect() as connection:
+                yield connection
+
+    @contextmanager
+    def _connect(self):
         connection = sqlite3.connect(self.config.database_path)
         connection.row_factory = sqlite3.Row
         try:
@@ -20,6 +28,10 @@ class DatabaseClient:
                 yield connection
         finally:
             connection.close()
+
+    def frozen(self):
+        """Synchronous exclusion of every managed connection during capture."""
+        return self.fence.exclusive()
 
     def initialize(self):
         """Create missing tables without deleting existing records."""
@@ -117,6 +129,14 @@ class DatabaseClient:
                 connection.execute(f"CREATE TRIGGER IF NOT EXISTS immutable_goal_acceptance_{operation.lower()} "
                                    f"BEFORE {operation} ON goal_acceptance BEGIN "
                                    "SELECT RAISE(ABORT, 'Goal acceptance is immutable'); END")
+            connection.execute("CREATE TABLE IF NOT EXISTS restore_mappings ("
+                               "mapping_id TEXT PRIMARY KEY, backup_id TEXT NOT NULL, manifest_sha256 TEXT NOT NULL, "
+                               "original_repository TEXT NOT NULL, restored_repository TEXT NOT NULL, "
+                               "actor TEXT NOT NULL, reason TEXT NOT NULL)")
+            for operation in ("UPDATE", "DELETE"):
+                connection.execute(f"CREATE TRIGGER IF NOT EXISTS immutable_restore_mapping_{operation.lower()} "
+                                   f"BEFORE {operation} ON restore_mappings BEGIN "
+                                   "SELECT RAISE(ABORT, 'Restore mapping is immutable'); END")
 
 
 def connect(database_path=None):

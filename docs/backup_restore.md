@@ -1,13 +1,13 @@
 # Backup and restore acceptance contract
 
-This is the implementation contract for Phase 14. No backup or restore helper
-is implemented or verified by this document. Persistent Docker volumes alone
+This Phase 14 contract is implemented by `core.backup` and `scripts.backup_vault`,
+with isolated real-container verification below. Persistent Docker volumes alone
 are not backups. Follow [runtime setup](runtime_guide.md) and
 [recovery operations](recovery.md) for existing behavior.
 
 ## Consistent capture
 
-The future host-owned backup operation must stop admission of new work and
+The host-owned backup operation stops admission of new work and
 exclude all database and repository writers for the entire capture. This
 includes API mutations, reflection, recovery, and Git promotion. Confirm parent
 and child execution has stopped; elapsed time or a stale session is insufficient.
@@ -57,7 +57,10 @@ claims or authorize retries.
 Repository evidence contains original paths. A restore to a different host must
 retain those identities and provide an explicit audited mapping to restored
 paths before enabling recovery. Do not silently rewrite evidence or point
-recovery at the original live checkout. That mapping mechanism is pending.
+recovery at the original live checkout. Restore now writes immutable audited
+mapping rows. Recovery uses a matching explicit mapping for read-only inspection,
+retains the original snapshot unchanged, and records the mapping ID in its audit.
+That mapping grants no execution-stop proof or retry permission.
 
 ## Required demonstration
 
@@ -72,3 +75,74 @@ unsafe paths, occupied destinations, failed capture, unavailable revisions,
 concurrent writers, and uncertain execution termination. Each failure must leave
 the source and any existing destination unchanged. Retain the verification report
 and artifact identities before marking Phase 14 backup/restore tasks complete.
+
+## Host administration commands
+
+Use the configured Python environment and initialized schema v2. Set
+`SIFH_HOST_ID` to the same stable host identity used by execution supervision.
+Set `SIFH_DB_PATH`, a new `SIFH_BACKUP_PATH`, the full deployed
+`SIFH_APPLICATION_REVISION`, and your host operator identifier `SIFH_OPERATOR_ID`.
+These commands run at the trusted host administration boundary; they are not
+anonymous API operations. Artifact directories are private, and credentials or
+provider configuration directories are not collected.
+
+```sh
+PYTHONPATH=. python -m scripts.backup_vault capture "$SIFH_DB_PATH" "$SIFH_BACKUP_PATH" \
+  --application-revision "$SIFH_APPLICATION_REVISION" \
+  --actor "$SIFH_OPERATOR_ID" --reason "Operator-requested capture"
+PYTHONPATH=. python -m scripts.backup_vault restore "$SIFH_BACKUP_PATH" "$SIFH_RESTORE_PATH" \
+  --actor "$SIFH_OPERATOR_ID" --reason "Validate isolated restore"
+```
+
+Set `SIFH_RESTORE_PATH` to a new directory before restore. Neither command
+overwrites an existing destination. Capture takes repository locks, then exclusive
+database exclusion, then per-session launch locks. Every managed database client
+holds a shared access lock for its connection lifetime; new claims and API,
+reflection, promotion and recovery writes cannot enter during capture. The lock
+wait is bounded by `SIFH_DATABASE_LOCK_TIMEOUT`, default 10 seconds. Do not delete
+live lock files. Capture is synchronous and must not yield while holding exclusion.
+
+The read-only stop assessment requires that database exclusion and preserves
+all source state. Missing legacy ownership, changed host/boot/PID identity,
+unknown child launch outcomes, unavailable daemons or active execution refuse
+capture. A RUNNING/PREPARED record can be captured when its protected execution
+is positively stopped; the record itself is retained unresolved.
+
+Git history is fetched into a private bare repository with disabled host templates
+and hooks. Explicit required-commit refs retain otherwise unreachable commits in
+the bundle. No refs, HEAD, files or index are changed in the source. Restore
+imports all retained refs, checks actual object-database existence/type, validates
+historical applied contents and cross-checks required IDs against SQLite evidence.
+Git SHA-1 commits and schema v2 are the currently supported formats.
+
+Completed sets are published by directory rename after verification. Failed
+captures remain private `.sifh-incomplete-*` directories with `FAILURE.json` and
+cannot be restored as complete backups. Artifact and total byte budgets and
+per-step timeouts live in `BackupConfig`. Restore rechecks exact copied artifact
+bytes, validates the database read-only, then appends only the explicitly audited
+path mapping. Its report distinguishes original counts from those additional
+mapping/audit rows. It starts no service, claim, model call or migration.
+
+## Retained verification
+
+```sh
+PYTHONPATH=. python -m scripts.check_backup_restore /tmp/new-backup-demo
+```
+
+Build both documented images first. This demonstration performs real offline
+RPC and isolated checks with host-authored fixtures, retains one checked applied
+commit, two strategy proposals, a failed attempt and a positively stopped
+RUNNING/PREPARED attempt. It deliberately makes the applied fixture commit
+unreachable from ordinary refs before capture; the backup code itself never
+resets repositories. Restore uses a separate directory and proves unresolved
+admission stays blocked and source fingerprints are unchanged.
+
+The final 2026-11-14 run is under `/tmp/sifh-backup-restore-final-20261114`, backup
+`c1667132-3af6-45cd-a244-cb03d40fe06e`, unreachable commit
+`cf7a13baa5a94e805a4dd46dd42fa0881426c1c6`. It retains the manifest, exact
+implementation hashes, before/after fingerprints and restore report. The
+administration CLI was also verified independently. Eight backup tests cover
+tampering, missing/linked/unsafe artifacts, unknown manifests, occupied targets,
+failed capture, unavailable commits, dirty repositories, live/uncertain workers,
+concurrent database writers and explicit mapping recovery. Four connection-fence
+tests cover exclusion, existing writers, nested use and unsafe lock files.

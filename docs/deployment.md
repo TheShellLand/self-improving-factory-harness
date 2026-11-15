@@ -114,8 +114,9 @@ docker rm sifh-api
 ```
 
 Rebuild and repeat the run command with the same data volume. Do not remove the
-volume to update the application. Backup/restore and schema rollback procedures
-remain unfinished; preserve data before introducing schema-changing versions.
+volume to update the application. Use [backup/restore](backup_restore.md) before
+schema changes. Restore validates schema v2 without migrations; select compatible
+application code before starting services against the restored database.
 
 The dependency manifest follows automonisaur's default branch. Rebuilding may
 fetch different upstream code; record the source commit and resulting image ID

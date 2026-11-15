@@ -82,6 +82,11 @@ model API credential consumer yet.
 
 ## Dependency behavior
 
+The inspected automonisaur tree contains no SQLite, Git or backup helper. Backup
+exclusion extends SIFH's DatabaseClient boundary with shared connection/exclusive
+capture locks, and reuses its repository and execution fences. SQLite's backup
+API captures journals safely; GitPython retains explicit referenced objects.
+
 Automonisaur's `OllamaClient.chat_forever` is an interactive input loop with
 pickled chat state. It has no host-owned goal requirements, bounded iteration,
 isolated verification or commit linkage. SourceGoalRunner reuses SIFH's existing

@@ -6,9 +6,10 @@ retaining execution evidence, and controlling proposed code and strategy changes
 SIFH provides the execution lifecycle around agents: task claims, protocol events,
 verification boundaries, Git promotion, reflection, and recovery. It processes one
 model task at a time. The planned browser interface is an operator console for
-the harness. The coordinator and host pi adapter work today; containerized agent
-execution, continuous scheduling, verified promotion, and browser controls remain
-in progress. See [PROJECT.md](PROJECT.md) for verified milestones.
+the harness. Host and container agent execution, durable scheduling, checked
+promotion, supervised recovery, measured strategy comparison and backup/restore
+have separate verification. Browser controls remain in progress.
+See [PROJECT.md](PROJECT.md) for the evidence and limits of each milestone.
 
 ## Setup
 
@@ -92,11 +93,13 @@ data volume to retain your database; `sifh-data` above is the name for a new set
 - `core/coordinator.py` processes one issue through an injected runner, optional
   gatekeeper proposal, session-scoped reflection, and configuration reload.
 
-The continuous scheduler, live container issue verification, production recovery adapters,
-experience-drift analysis, and frontend
-are unfinished. The image runs the API and includes Python dependencies and Git;
+The browser operator interface remains unfinished. The image runs the API and includes Python dependencies and Git;
 it does not include a `pi` agent or Docker CLI. `PROJECT.md` distinguishes verified
 phase refactors from features that still need to be built or tested.
+
+Use the [backup/restore guide](docs/backup_restore.md) for host-owned consistent
+capture, required Git revision retention and isolated restoration. Restore does
+not start services or resolve interrupted attempts automatically.
 
 ## Verification and contributions
 

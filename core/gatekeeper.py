@@ -155,7 +155,18 @@ class GitClient:
             return
         if not re.fullmatch(r"[0-9a-f]{40}", commit_sha) or self.get_last_commit() != commit_sha:
             raise ValueError("Supply the full current HEAD commit hash")
-        commit = self.repo.head.commit
+        self.verify_commit_snapshot(snapshot, commit_sha)
+
+    def verify_commit_snapshot(self, snapshot, commit_sha):
+        """Verify historical object evidence without changing HEAD or the index."""
+        with self.exclusive():
+            return self._verify_commit_snapshot(snapshot, commit_sha)
+
+    def _verify_commit_snapshot(self, snapshot, commit_sha):
+        if snapshot["repository"] != str(self.root) or not re.fullmatch(r"[0-9a-f]{40}", commit_sha):
+            raise ValueError("Commit evidence must name this repository and an exact commit")
+        commit = self.require_commit(commit_sha)
+        before = snapshot["before_sha"]
         if commit_sha != before:
             parents = [parent.hexsha for parent in commit.parents]
             if parents != ([before] if before else []):
@@ -186,6 +197,19 @@ class GitClient:
                 raise ValueError("Committed file mode differs from the proposal")
             if hashlib.sha256(blob.data_stream.read()).hexdigest() != digest:
                 raise ValueError("Committed content differs from the proposal")
+
+    def require_commit(self, commit_sha):
+        """Force object existence/type lookup; Repo.commit alone is lazy."""
+        if not isinstance(commit_sha, str) or not re.fullmatch(r"[0-9a-f]{40}", commit_sha):
+            raise ValueError("A full Git commit identity is required")
+        with self.exclusive():
+            try:
+                info = self.repo.odb.info(bytes.fromhex(commit_sha))
+            except Exception as error:
+                raise ValueError("A required Git commit is unavailable") from error
+            if info.type not in ("commit", b"commit"):
+                raise ValueError("Referenced Git object is not a commit")
+            return self.repo.commit(commit_sha)
 
 
 # Compatibility name for existing integrations.

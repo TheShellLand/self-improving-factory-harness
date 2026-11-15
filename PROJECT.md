@@ -104,7 +104,7 @@ Evidence: `tests/test_signaling_contract.py`, `tests/test_vault.py`, and
 - [x] Preserve interrupted attempts and require explicit recovery and retry.
 - [x] Reject retries when an attempt has applied or unresolved Git work.
 - [x] Connect a production execution-stop verifier (Phase 14).
-- [ ] Implement and exercise backup/restore procedures (Phase 14).
+- [x] Implement and exercise backup/restore procedures (Phase 14).
 
 Evidence: `tests/test_vault.py` and `tests/test_recovery.py`, including migration,
 rollback, concurrent claims, recovery audit, and evidence-storage upgrades.
@@ -579,8 +579,8 @@ Build required pieces alongside Phases 9–13, before unattended deployment.
   `docs/deployment.md`.
 - [x] Resolve the documented API startup blocker and verify deployment from a fresh image.
 - [x] Define the [backup and restore acceptance contract](docs/backup_restore.md), including consistent capture, revision retention, and isolated restore checks.
-- [ ] Implement backup/restore for SQLite and Git revisions referenced by audit records.
-- [ ] Restore into a separate environment and verify issues, sessions, strategy
+- [x] Implement backup/restore for SQLite and Git revisions referenced by audit records.
+- [x] Restore into a separate environment and verify issues, sessions, strategy
   versions, and referenced commits.
 
 Operator authentication uses environment-owned bearer credential records with
@@ -617,6 +617,25 @@ The real Docker cancellation check retained session
 rejected anonymous recovery (401) and an unreachable daemon (409), then recorded
 verified reconciliation and explicit retry (200 each). This verifies real child
 termination and the API authorization boundary; browser operation is still pending.
+
+Backup/restore is implemented through `scripts.backup_vault` and host-owned
+clients. Shared database connection locks exclude all managed mutations during
+capture; repository locks precede exclusive database capture and per-session
+read-only stop inspection. SQLite backup API capture and private Git bundles
+retain exact audit state and required commits, including objects unreachable from
+ordinary refs. Versioned size/hash manifests publish only after verification.
+Restore validates in a new directory without migrations or execution startup,
+checks entity counts, linkage, strategy history and actual commit objects, and
+adds explicit immutable original-to-restored repository mappings with audit.
+Original evidence and unresolved states are preserved. Eight backup tests and
+four writer-fence tests pass with all 252 regression tests.
+The final real-container demonstration in `/tmp/sifh-backup-restore-final-20261114`
+captured backup `c1667132-3af6-45cd-a244-cb03d40fe06e`, retained unreachable applied
+commit `cf7a13baa5a94e805a4dd46dd42fa0881426c1c6`, and restored interrupted
+session `af25ff48-1892-405a-9eee-680ae3cad046` with its PREPARED proposal intact.
+Source database, HEAD, index and file fingerprints were unchanged. The capture
+and restore administration CLI also passed independently using
+`/tmp/sifh-backup-cli-20261114` and `/tmp/sifh-restore-cli-20261114`.
 
 ## Verification and next work
 

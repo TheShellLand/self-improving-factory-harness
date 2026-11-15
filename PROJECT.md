@@ -160,12 +160,12 @@ recovery-versus-write races without changing parent files/index on refusal.
 - [x] Disable recovery mutations with 503 until host recovery and authorization
   callbacks are supplied; do not trust a user-supplied actor.
 - [x] Expose interactive API documentation at `/docs`.
-- [ ] Build the browser dashboard, chat/report form, and task selection controls (Phase 13).
+- [x] Build the browser dashboard, chat/report form, and task selection controls (Phase 13).
 - [ ] Build browser recovery controls (Phase 13).
 - [x] Implement production authentication and deployment policy (Phase 14; execution-stop integration remains separate).
 
-Evidence: `tests/test_ui_bridge.py` and recovery API tests in
-`tests/test_recovery.py`. Empty frontend files do not count as a completed UI.
+Evidence: `tests/test_ui_bridge.py`, console/API tests and the retained Phase 13
+real Chrome workflow below.
 
 ### Phase 6 — Reflection and configuration loading
 
@@ -553,7 +553,7 @@ model ID is mutable; the result is diagnostic and confers no activation authorit
 
 Uses Phases 11–12 and Phase 14's authentication support.
 
-- [ ] Build task submission, chat/report forms, priority, and explicit task selection.
+- [x] Build task submission, chat/report forms, priority, and explicit task selection.
 - [ ] Display live progress, audit history, and reasons work is blocked.
 - [ ] Display proposed changes, verification results, and resulting commits.
 - [ ] Connect pause/resume, recovery, and retry controls to the backend.

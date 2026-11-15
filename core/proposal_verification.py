@@ -170,6 +170,9 @@ class ProposalVerificationClient:
     async def verify(self, session_id, message, changes):
         from core.signals import SignalPulse
         changes = deepcopy(changes)
+        encoded_changes = json.dumps(changes, allow_nan=False)
+        if len(encoded_changes.encode()) > self.config.max_source_bytes:
+            raise ValueError("Proposal source evidence exceeds the host budget")
         snapshot = self.checkout.capture(message, changes)
         policy = deepcopy(self.config.policy())
         with self.vault.database.connect() as connection:
@@ -201,11 +204,31 @@ class ProposalVerificationClient:
                 connection.execute("INSERT INTO proposal_verifications VALUES (?, ?, ?, ?, ?)",
                     (record["verification_id"], session_id, self.checkout.digest(snapshot), self.checkout.digest(record),
                      json.dumps(record, allow_nan=False)))
+                connection.execute("INSERT INTO proposal_sources VALUES (?, ?, ?)",
+                    (record["verification_id"], encoded_changes, self.checkout.digest(changes)))
                 self.vault._record(connection, SignalPulse(source_agent="proposal-verification", action_type="RESULT",
                     payload={"verification_id": record["verification_id"], "session_id": session_id,
                              "issue_id": record["issue_id"], "decision": record["decision"],
                              "manifest_hash": self.checkout.digest(snapshot)}))
         return record["verification_id"]
+
+    @staticmethod
+    def source_changes(vault, verification_id):
+        import hashlib
+        from core.strategy import StrategyProposal
+        with vault.database.connect() as connection:
+            row = connection.execute("SELECT s.*, v.evidence, v.evidence_hash FROM proposal_sources s "
+                "JOIN proposal_verifications v USING(verification_id) WHERE verification_id = ?", (verification_id,)).fetchone()
+        if row is None:
+            return None
+        changes = json.loads(row["changes"], object_pairs_hook=StrategyProposal.unique_object)
+        record = json.loads(row["evidence"], object_pairs_hook=StrategyProposal.unique_object)
+        if (ProposalCheckoutClient.digest(changes) != row["changes_hash"]
+                or ProposalCheckoutClient.digest(record) != row["evidence_hash"]
+                or {Path(change["filename"]).as_posix(): hashlib.sha256(change["content"].encode()).hexdigest()
+                    for change in changes} != record["snapshot"]["files"]):
+            raise ValueError("Retained proposal sources differ from their verified manifest")
+        return changes
 
     def require_accepted(self, verification_id, session_id, message, changes):
         record = self.inspect(verification_id)

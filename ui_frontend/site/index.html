@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SIFH · Factory console</title>
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">S</span><div><p class="eyebrow">SELF IMPROVING FACTORY HARNESS</p><h1>Factory console</h1></div></div>
+    <div class="connection"><span id="connection-dot" class="dot"></span><span id="identity">Disconnected</span><button id="disconnect" class="quiet hidden">Disconnect</button></div>
+  </header>
+  <main>
+    <div id="notice" role="status" aria-live="polite" class="notice hidden"></div>
+    <section id="login" class="panel login-panel">
+      <div><p class="eyebrow">OPERATOR ACCESS</p><h2>Connect to your factory</h2><p>Use your operator token. It stays in this tab’s memory and is cleared when you disconnect.</p></div>
+      <form id="login-form"><label for="operator-token">Operator token</label><div class="inline"><input id="operator-token" type="password" autocomplete="off" spellcheck="false" required><button id="connect" type="submit">Connect</button></div></form>
+    </section>
+    <div id="console" class="hidden">
+      <section class="status-grid" aria-label="Factory status">
+        <article class="panel metric"><p class="eyebrow">PROCESSING</p><div id="mode" class="metric-value">—</div><p id="worker-status">Waiting for connection</p></article>
+        <article class="panel metric"><p class="eyebrow">QUEUED</p><div id="queued-count" class="metric-value">0</div><p>One task executes at a time</p></article>
+        <article class="panel metric"><p class="eyebrow">COMPLETED</p><div id="closed-count" class="metric-value">0</div><p id="updated-at">Waiting for an update</p></article>
+        <article class="panel metric"><p class="eyebrow">ACCEPTED STRATEGY</p><div id="strategy-version" class="metric-value">—</div><p>Evaluated proposals remain separate</p></article>
+      </section>
+      <section class="panel controls">
+        <div><h2>Worker controls</h2><p id="blockers">Checking admission</p></div>
+        <div class="control-actions"><label class="sr-only" for="control-reason">Reason for control or recovery</label><input id="control-reason" placeholder="Reason for this action (optional)"><button id="scheduler-pause" data-permission="scheduler.control" class="secondary">Pause</button><button id="scheduler-resume" data-permission="scheduler.control">Resume</button><button id="scheduler-stop" data-permission="scheduler.control" class="danger">Stop worker</button></div>
+        <p class="small control-note">Pause stops new admissions. Stop allows the current attempt its shutdown grace, then leaves interrupted work for verified recovery.</p>
+      </section>
+      <div class="workspace">
+        <aside>
+          <section class="panel composer">
+            <p class="eyebrow">NEW WORK</p><h2>What needs doing?</h2>
+            <form id="task-form">
+              <div class="field-row"><label for="task-kind">Type<select id="task-kind"><option value="task">Task</option><option value="report">Bug report</option><option value="goal">/goal</option></select></label><label for="task-priority">Priority<input id="task-priority" type="number" value="10" step="1"></label></div>
+              <label for="task-title">Title<input id="task-title" maxlength="200" placeholder="A short description"></label>
+              <div id="policy-field" class="hidden"><label for="goal-policy">Host acceptance policy<select id="goal-policy"></select></label><p id="policy-description" class="small"></p></div>
+              <label for="task-description">Message<textarea id="task-description" rows="6" maxlength="65536" required placeholder="Describe the task, report a problem, or use /goal policy-id followed by your request."></textarea></label>
+              <button id="submit-task" data-permission="issue.submit" type="submit">Add to queue</button><p id="submit-hint" class="small">Submitting does not bypass pause or recovery blockers.</p>
+            </form>
+          </section>
+          <section class="panel queue"><div class="section-heading"><h2>Tasks</h2><span id="task-count" class="pill">0</span></div><p class="small">Inspect a task, then select it explicitly to run next.</p><div id="task-list" class="task-list"></div></section>
+        </aside>
+        <div class="inspection">
+          <section class="panel task-detail">
+            <div class="section-heading"><div><p class="eyebrow">TASK INSPECTION</p><h2 id="detail-title">Choose a task</h2></div><span id="detail-status" class="pill">—</span></div>
+            <p id="detail-id" class="mono small"></p><p id="detail-description" class="description">Its progress, checks and audit history will appear here.</p>
+            <div class="inline task-actions"><button id="select-next" data-permission="issue.select" class="secondary" disabled>Select next</button><button id="vote-up" data-permission="issue.vote" class="quiet" disabled>Priority +1</button><button id="vote-down" data-permission="issue.vote" class="quiet" disabled>Priority −1</button><button id="retry-issue" data-permission="issue.retry" class="secondary hidden">Retry task</button></div>
+            <div id="goal-state" class="goal-state hidden"></div>
+          </section>
+          <section class="panel"><div class="section-heading"><h2>Conversation</h2><span class="small">Queued input is frozen when claimed</span></div><div id="messages" class="messages"></div><form id="chat-form" class="inline chat-form"><label class="sr-only" for="chat-message">Additional task context</label><textarea id="chat-message" rows="2" maxlength="65536" placeholder="Add context to this queued task"></textarea><button id="send-message" data-permission="issue.submit" type="submit">Send</button></form><p class="small">For work that has started, submit a new follow-up task.</p></section>
+          <section class="panel"><div class="section-heading"><h2>Attempts & recovery</h2><span class="small">Recovery always requires stop proof</span></div><div id="sessions"></div><div id="proposal-recovery"></div></section>
+          <section class="panel"><div class="section-heading"><h2>Proposed changes & checks</h2><span class="small">Latest eight verifications</span></div><div id="reviews"></div></section>
+          <section class="panel"><div class="section-heading"><h2>Live progress & audit</h2><span id="event-mode" class="small">Refreshes every 1.5 seconds</span></div><div id="events" class="events"></div><div class="inline"><button id="earlier-events" class="quiet hidden">Load earlier events</button><button id="latest-events" class="quiet hidden">Return to latest</button></div></section>
+        </div>
+      </div>
+      <section class="panel strategies"><div class="section-heading"><div><p class="eyebrow">LEARNING</p><h2>Strategy proposals & evaluation</h2></div><span class="small">A saved proposal is not an accepted strategy</span></div><div id="strategies"></div></section>
+    </div>
+  </main>
+  <footer>SIFH · Every attempt has a history. <a href="/docs">API documentation</a></footer>
+</body>
+</html>

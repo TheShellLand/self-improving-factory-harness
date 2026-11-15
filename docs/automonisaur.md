@@ -82,6 +82,13 @@ model API credential consumer yet.
 
 ## Dependency behavior
 
+The existing automonisaur integrations have no FastAPI operator admission,
+host-owned goal registry or immutable goal-policy linkage. Goal admission reuses
+SIFH's bounded runners, transactional issue creation and policy digest helpers.
+Its SeleniumBrowser integration also includes cookie persistence and shared
+performance logging; the operator verification uses a private Selenium client
+with no persistent credential state and explicit bounded waits.
+
 The inspected automonisaur tree contains no SQLite, Git or backup helper. Backup
 exclusion extends SIFH's DatabaseClient boundary with shared connection/exclusive
 capture locks, and reuses its repository and execution fences. SQLite's backup

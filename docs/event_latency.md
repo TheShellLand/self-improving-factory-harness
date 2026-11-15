@@ -1,8 +1,7 @@
 # Live event latency measurement protocol
 
-Status: Phase 8 measurement design. This document records no live measurements
-and does not validate the former sub-50 ms claim. Host receipt timing already
-exists; actual transport latency remains unverified.
+Status: implemented and live-measured with explicit clock uncertainty. These
+measurements do not validate the former sub-50 ms claim.
 
 ## Define the measurement
 
@@ -72,3 +71,58 @@ Complete the live measurement task only after an actual run and reproducible
 analysis support the reported metric. If only receipt intervals are available,
 leave source-to-host latency unchecked in PROJECT.md and state the instrumentation
 needed to finish it. This protocol alone completes only measurement design.
+
+## Instrumented collection and read-only analysis
+
+Build the agent image and add `--latency` to the documented
+`scripts.check_live_container` invocation. The helper predeclares one run, all
+nonresponse RPC events and five calibration samples at each endpoint. A Node
+preload stamps each complete RPC record at pi's source emission boundary with
+a process UUID, increasing sequence and monotonic nanoseconds. The host records
+complete JSONL record availability before JSON decoding. Source JSON parse/encode,
+added metadata and backpressure are included; provider inference before event
+production is outside this transport metric.
+
+Each calibration executes Node in that same container and brackets its monotonic
+sample with host monotonic readings. The offset must lie inside that interval.
+Analysis intersects all before/after intervals and explicitly assumes a constant
+offset within those bounds during the operation. Disjoint intervals reject the
+measurement. No assumption of symmetric network delay or half-RTT latency is used.
+Every event retains a point estimate and lower/upper bounds; negative or ambiguous
+samples are counted and excluded from the usable distribution without clipping.
+Groups and R7 percentile interpolation are reported. The host also records actual
+request dispatch, first event and settlement times separately from calibration.
+
+```sh
+PYTHONPATH=. python -m scripts.analyze_event_latency /tmp/live-evidence/evidence.json
+```
+
+This command opens no vault connection and writes nothing. Its JSON includes the
+evidence SHA-256, operation and first-event durations, inter-event intervals,
+calibration uncertainty, per-event bounds and grouped usable distributions.
+Redirect output to a separate `latency.json` to retain it. Seven tests cover
+clock drift, malformed/duplicate/unordered samples, empty/singleton inputs,
+missing/negative/ambiguous timing, percentiles, reproducibility and a real Node
+preload. Read-only analysis preserves both evidence and vault bytes.
+
+## Retained live results
+
+The 2026-11-14 successful run used pi 1.4.0,
+`ollama_gpu_1080ti_tailscale` / `gemma4:12b`, and source base `340ca84` plus
+the exact measured file hashes retained in evidence. Session
+`f8b90030-44fc-48ee-b661-fb5a58157b27` is under
+`/tmp/sifh-live-latency-retry-20261114`. It completed in 10.157 seconds including
+startup/calibration, or 8.479 seconds from request dispatch to RPC settlement;
+time to first event was 2.747 ms. Of 156 events, 70 had nonnegative lower bounds,
+86 were ambiguous, and none were missing or definitively negative.
+
+Clock uncertainty was ±26.356 ms. For the usable subset, point estimates had
+minimum 26.406 ms, median 28.790 ms, p95 34.681 ms, p99 36.065 ms and maximum
+36.287 ms. The corresponding p95 interval was 8.325–61.037 ms; the maximum
+upper bound was 62.643 ms. Small populations and broad clock bounds limit tail
+claims, and these subset statistics are not a guarantee for all events.
+
+The preceding attempt timed out when the local Tailscale connection was stopped.
+It is retained and analyzed separately in `/tmp/sifh-live-latency-20261114`:
+36 RPC events, 16 usable and 20 ambiguous, with ±26.581 ms uncertainty and FAILED
+application outcome. It is not pooled with the successful inference run.

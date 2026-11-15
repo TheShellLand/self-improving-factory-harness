@@ -3,6 +3,7 @@ import asyncio
 import json
 import tempfile
 import psutil
+import time
 from uuid import uuid4
 
 from core.config import PiAgentConfig
@@ -38,6 +39,7 @@ class PiClient:
 
     async def _exchange(self, process, command, params, on_event):
         request_id = uuid4().hex
+        self._request_dispatch_ns = time.monotonic_ns()
         process.stdin.write(json.dumps(
             {"id": request_id, "type": command, **params}, allow_nan=False
         ).encode("utf-8") + b"\n")

@@ -82,6 +82,10 @@ model API credential consumer yet.
 
 ## Dependency behavior
 
+No statistics or monotonic clock correlation helper exists in the inspected
+automonisaur helpers. Event latency analysis uses integer nanosecond observations
+and the standard library, with explicit clock bounds and percentile conventions.
+
 The inspected automonisaur OllamaClient calls Ollama directly and does not expose
 pi's RPC protocol or container provider-file provisioning. SIFH retains pi and
 adds a minimal custom-provider config containing only a base URL, text model

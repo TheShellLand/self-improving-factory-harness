@@ -28,7 +28,7 @@ async def check(args):
     provider = DockerProviderConfig(args.provider, args.model, base_url=args.base_url,
                                     credential_name=args.credential_name)
     config = DockerRpcConfig(provider=args.provider, model=args.model, network="bridge",
-                             provider_config=provider, timeout=args.timeout)
+                             provider_config=provider, timeout=args.timeout, measure_latency=args.latency)
     supervisor = ExecutionSupervisor(path, config=ExecutionConfig(path, host_id="live-container-check-host"))
     coordinator = Coordinator(vault, DockerRpcRunner(vault, config),
                               EvolutionEngine(path, lambda *_: None), HotLoaderModule(path),
@@ -40,6 +40,8 @@ async def check(args):
         with vault.database.connect() as connection:
             evidence = {"duration_seconds": time.monotonic() - started,
                 "provider_definition": provider.definition(), "argv": config.argv(),
+                "measurement_plan": {"runs": 1, "population": "all nonresponse RPC events", "calibration_samples_per_stage": 5,
+                                     "source_instrumentation": args.latency},
                 "sessions": [dict(row) for row in connection.execute("SELECT * FROM agent_sessions")],
                 "issues": vault.list_issues(),
                 "children": [dict(row) for row in connection.execute("SELECT * FROM execution_children")],
@@ -47,7 +49,8 @@ async def check(args):
                 "signals": [dict(row) for row in connection.execute("SELECT * FROM trace_signals ORDER BY rowid")],
                 "proposals": [dict(row) for row in connection.execute("SELECT * FROM commit_proposals")],
                 "source_hashes": {name: hashlib.sha256(Path(name).read_bytes()).hexdigest() for name in
-                    ("core/docker_rpc.py", "core/docker_provider.py", "core/pi_runner.py", "Dockerfile.agent")}}
+                    ("core/docker_rpc.py", "core/docker_provider.py", "core/pi_runner.py", "Dockerfile.agent",
+                     "scripts/pi_source_timing.mjs")}}
         encoded = json.dumps(evidence, indent=2)
         credential = provider.credential()
         if credential and credential in encoded:
@@ -71,4 +74,5 @@ if __name__ == "__main__":
     parser.add_argument("--base-url", required=True)
     parser.add_argument("--credential-name", required=True)
     parser.add_argument("--timeout", type=float, default=180)
+    parser.add_argument("--latency", action="store_true", help="Instrument source emission and calibrate both monotonic clock domains")
     asyncio.run(check(parser.parse_args()))

@@ -5,6 +5,7 @@ import os
 import re
 import io
 import tarfile
+import time
 from uuid import uuid4
 
 from core.config import PiAgentConfig, DockerConfig
@@ -32,7 +33,7 @@ class DockerRpcRunner:
 
 class DockerRpcConfig(PiAgentConfig):
     def __init__(self, *, image=None, network="none", credential_names=(),
-                 max_output_bytes=16777216, provider_config=None, **kwargs):
+                 max_output_bytes=16777216, provider_config=None, measure_latency=False, **kwargs):
         super().__init__(**kwargs)
         self.image = image if image is not None else os.getenv("SIFH_AGENT_IMAGE", "sifh_agent")
         if not isinstance(self.image, str) or not self.image.strip() or self.image.startswith("-") or "\0" in self.image:
@@ -49,6 +50,9 @@ class DockerRpcConfig(PiAgentConfig):
         self.credential_names = tuple(credential_names)
         self.max_output_bytes = max_output_bytes
         self.provider_config = provider_config
+        if type(measure_latency) is not bool:
+            raise ValueError("Latency measurement must be explicitly enabled or disabled")
+        self.measure_latency = measure_latency
         if provider_config is not None:
             from core.docker_provider import DockerProviderConfig
             if (not isinstance(provider_config, DockerProviderConfig) or provider_config.provider != self.provider
@@ -72,6 +76,8 @@ class DockerRpcConfig(PiAgentConfig):
                 "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-i"]
         for key in self.credential_names:
             args.extend(["--env", key])
+        if self.measure_latency:
+            args.extend(["--env", "NODE_OPTIONS=--import=/opt/sifh/pi_source_timing.mjs"])
         return args + [self.image] + self.argv()[1:]
 
 
@@ -83,6 +89,9 @@ class DockerRpcClient(PiClient):
         self.docker_config = DockerConfig(cleanup_timeout=self.config.cleanup_timeout)
         self._used = False
         self._output_bytes = 0
+        self._source_sequence = 0
+        self._source_run_id = None
+        self._first_event_received_ns = None
 
     async def _reap(self, process):
         if process.returncode is None:
@@ -137,6 +146,7 @@ class DockerRpcClient(PiClient):
         # Count wire bytes, including responses, before JSON decoding.
         try:
             line = await process.stdout.readline()
+            received_ns = time.monotonic_ns()
             self._output_bytes += len(line)
             if not line or len(line) > self.config.max_record_bytes:
                 raise ValueError("Missing or oversized record")
@@ -145,9 +155,54 @@ class DockerRpcClient(PiClient):
             record = json.loads(line)
             if not isinstance(record, dict) or not isinstance(record.get("type"), str):
                 raise ValueError("Expected typed record")
+            if self.config.measure_latency:
+                source = record.pop("_sifh_source", None)
+                if (not isinstance(source, dict) or type(source.get("version")) is not int or source["version"] != 1
+                        or type(source.get("sequence")) is not int or source["sequence"] != self._source_sequence + 1
+                        or not isinstance(source.get("run_id"), str) or not source["run_id"]
+                        or not isinstance(source.get("source_ns"), str) or not source["source_ns"].isdigit()
+                        or "_sifh_transport" in record):
+                    raise ValueError("Missing or invalid source timing")
+                if self._source_run_id not in (None, source["run_id"]):
+                    raise ValueError("Source timing process identity changed")
+                self._source_sequence, self._source_run_id = source["sequence"], source["run_id"]
+                record["_sifh_transport"] = {**source, "received_ns": received_ns}
+                if record["type"] != "response" and self._first_event_received_ns is None:
+                    self._first_event_received_ns = received_ns
             return record
         except (ValueError, UnicodeError) as error:
             raise PiAgentError("Invalid or excessive Docker RPC output") from error
+
+    async def _calibrate(self, stage):
+        async with asyncio.timeout(self.config.cleanup_timeout * 2):
+            return await self._calibration_samples(stage)
+
+    async def _calibration_samples(self, stage):
+        samples = []
+        while len(samples) < 5:
+            before = time.monotonic_ns()
+            code, output = await self._command("exec", self.container_name, "node", "-p",
+                                                "process.hrtime.bigint().toString()")
+            after = time.monotonic_ns()
+            if code:
+                await asyncio.sleep(0.05)
+                continue
+            source = int(output.strip())
+            samples.append({"before_ns": before, "source_ns": source, "after_ns": after})
+        self._record(phase="CLOCK_CALIBRATION", stage=stage, samples=samples,
+                     source_clock="Linux VM CLOCK_MONOTONIC via node hrtime", host_clock="time.monotonic_ns")
+
+    async def _exchange(self, process, command, params, on_event):
+        if not self.config.measure_latency:
+            return await super()._exchange(process, command, params, on_event)
+        await self._calibrate("before")
+        try:
+            return await super()._exchange(process, command, params, on_event)
+        finally:
+            finished_ns = time.monotonic_ns()
+            self._record(phase="OPERATION_TIMING", dispatch_ns=getattr(self, "_request_dispatch_ns", None),
+                         first_event_received_ns=self._first_event_received_ns, finished_ns=finished_ns)
+            await self._calibrate("after")
 
     async def _cleanup(self, name):
         async with asyncio.timeout(self.config.cleanup_timeout):
@@ -175,6 +230,7 @@ class DockerRpcClient(PiClient):
             if self._used:
                 raise ValueError("A Docker RPC client is single-use")
             name = "sifh-rpc-" + uuid4().hex
+            self.container_name = name
             with self.vault.database.connect() as connection:
                 connection.execute("BEGIN IMMEDIATE")
                 if not connection.execute("SELECT 1 FROM agent_sessions WHERE session_id = ? "

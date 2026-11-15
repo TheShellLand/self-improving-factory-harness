@@ -89,7 +89,7 @@ container API smoke check. Keep setup instructions aligned with later changes.
 - [x] Validate and persist observer telemetry.
 - [x] Delegate executor calls to real execution logic instead of fabricated IDs.
 - [x] Map pi RPC events to session-linked signals (Phase 8; simulated transport verified).
-- [ ] Measure live event latency (Phase 8); the former sub-50 ms claim is unverified.
+- [x] Measure live event latency (Phase 8); the former sub-50 ms claim remains unsupported.
 
 Evidence: `tests/test_signaling_contract.py`, `tests/test_vault.py`, and
 `tests/test_executor.py`.
@@ -219,11 +219,26 @@ automatically started daemon; local tests do not establish live autonomy.
 - [x] Demonstrate live text-goal correction across two iterations with durable host verification and retained pi events using `scripts.check_live_pi --goal`.
 - [x] Define host-owned goal completion, bounded iteration, and verification acceptance criteria
   in [the goal completion contract](docs/goal_completion.md).
-- [ ] Measure and record live event latency.
+- [x] Measure and record live event latency.
 - [x] Define the [live event latency measurement protocol](docs/event_latency.md), distinguishing receipt intervals from source-to-host latency and specifying clock and evidence requirements.
 - [x] Bound host pi event callbacks per operation with a configurable event limit and cleanup on overflow; Docker streaming remains pending.
-- [x] Record monotonic host receipt elapsed times and inter-event intervals; covered by `tests/test_pi_events.py`. Live
-  transport latency remains unverified.
+- [x] Record monotonic host receipt elapsed times and inter-event intervals; covered by `tests/test_pi_events.py`.
+  These host-only measurements are separate from the instrumented transport results below.
+
+Source-to-host measurement passed on 2026-11-14 with opt-in source instrumentation
+in pi 1.4.0 and five monotonic clock calibrations before and after a live container
+run. Session `f8b90030-44fc-48ee-b661-fb5a58157b27` returned `42` and retained
+156 events: 70 usable, 86 ambiguous within clock uncertainty, zero missing and zero
+negative. Clock uncertainty was ±26.356 ms; the usable population's median point
+estimate was 28.790 ms, p95 34.681 ms and maximum 36.287 ms. Its corresponding
+p95 upper bound was 61.037 ms, so this does not validate sub-50 ms transport.
+Raw events/calibrations, source hashes, image identity and read-only analysis are
+in `/tmp/sifh-live-latency-retry-20261114/{vault.db,evidence.json,latency.json}`.
+The prior timed-out provider run remains separately retained and analyzed in
+`/tmp/sifh-live-latency-20261114`: 36 events, 16 usable and 20 ambiguous.
+The metric runs from the pi process's RPC emission interceptor to complete host
+JSONL record availability; it includes instrumentation and host backpressure,
+not provider inference latency. Seven measurement tests and all 226 tests pass.
 
 Container execution follows in Phase 9; verified code promotion requires Phase 10.
 

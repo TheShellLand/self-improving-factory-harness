@@ -4,13 +4,14 @@ from pathlib import Path
 import tarfile
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 from core.check_sandbox import SandboxCheckClient, CheckOutputOverflow
 from core.database import DatabaseClient
 from core.docker_rpc import ExecutionUncertain
 from core.proposal_verification import ProposalVerificationConfig
 from core.vault import Vault
+from core.execution_ownership import ExecutionConfig, ExecutionSupervisor
 
 
 class CheckSandboxTests(unittest.IsolatedAsyncioTestCase):
@@ -94,6 +95,24 @@ class CheckSandboxTests(unittest.IsolatedAsyncioTestCase):
         self.vault.finish(self.session, False, "failed cleanup")
         self.vault.create_issue({"title": "must not start"})
         self.assertIsNone(Vault(self.db).claim_next())
+
+    async def test_changed_daemon_during_cleanup_cannot_release_managed_check(self):
+        self.transport()
+        original = self.client._command.side_effect
+        identities = iter((b"original-daemon", b"different-daemon"))
+        async def changed(*args, **kwargs):
+            if args[0] == "info":
+                return 0, next(identities)
+            return await original(*args, **kwargs)
+        self.client._command.side_effect = changed
+        processes = Mock()
+        processes.identity.return_value = {"boot": 1, "pid": 2, "birth": 3}
+        supervisor = ExecutionSupervisor(self.db, config=ExecutionConfig(self.db, host_id="fixture"), processes=processes)
+        with supervisor.execution(self.session):
+            with self.assertRaises(ExecutionUncertain):
+                await self.client.run(self.session, self.source, self.command)
+        with self.vault.database.connect() as connection:
+            self.assertEqual(connection.execute("SELECT phase FROM check_runs").fetchone()[0], "UNCERTAIN")
 
     async def test_cancellation_cleans_up_before_propagating(self):
         self.transport(failure=asyncio.CancelledError())

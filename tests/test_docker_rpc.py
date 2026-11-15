@@ -12,6 +12,7 @@ from core.docker_rpc import DockerRpcClient, DockerRpcConfig, ExecutionUncertain
 from core.pi_client import PiAgentError
 from core.coordinator import Coordinator
 from core.docker_rpc import DockerRpcRunner
+from core.execution_ownership import ExecutionConfig, ExecutionSupervisor
 
 
 class DockerProcess:
@@ -281,6 +282,42 @@ class DockerRpcTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(ValueError, "already registered"):
             await other.perform_action("get_state")
         other._command.assert_not_awaited()
+
+    async def test_sequential_operations_preserve_every_child_and_prior_uncertainty_blocks(self):
+        for _ in range(2):
+            self.client = DockerRpcClient(self.vault, self.session)
+            process, context = self.transport()
+            with context:
+                await self.client.perform_action("get_state")
+        with self.vault.database.connect() as connection:
+            rows = connection.execute("SELECT * FROM docker_rpc_attempts ORDER BY rowid").fetchall()
+            self.assertEqual(len(rows), 2)
+            self.assertNotEqual(rows[0]["container_name"], rows[1]["container_name"])
+            self.assertTrue(all(row["phase"] == "STOPPED" for row in rows))
+            connection.execute("UPDATE docker_rpc_attempts SET phase = 'UNCERTAIN' WHERE operation_id = ?",
+                               (rows[0]["operation_id"],))
+        other = DockerRpcClient(self.vault, self.session)
+        other._command = AsyncMock()
+        with self.assertRaisesRegex(ValueError, "already registered"):
+            await other.perform_action("get_state")
+        other._command.assert_not_awaited()
+        self.vault.finish(self.session, False, "interrupted prior child")
+        self.vault.create_issue({"title": "next"})
+        self.assertIsNone(self.vault.claim_next())
+
+    async def test_managed_cleanup_on_changed_daemon_remains_uncertain(self):
+        processes = Mock()
+        processes.identity.return_value = {"boot": 1, "pid": 2, "birth": 3}
+        supervisor = ExecutionSupervisor(self.path, config=ExecutionConfig(self.path, host_id="fixture"), processes=processes)
+        process, context = self.transport()
+        self.client._command.side_effect = [(0, b"original-daemon"), (0, b"a" * 64),
+                                            (0, b"image-id"), (0, b"changed-daemon")]
+        with supervisor.execution(self.session), context:
+            with self.assertRaises(ExecutionUncertain):
+                await self.client.perform_action("get_state")
+        self.assertEqual(self.phase(), "UNCERTAIN")
+        with self.vault.database.connect() as connection:
+            self.assertEqual(connection.execute("SELECT state FROM execution_children").fetchone()[0], "BOUND")
 
     async def test_cancellation_during_create_preserves_uncertainty(self):
         self.client._command = AsyncMock(side_effect=asyncio.CancelledError)

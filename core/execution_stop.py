@@ -101,7 +101,8 @@ class ExecutionStopClient:
                 registered = {json.loads(child["identity"]).get("name") for child in children if child["kind"] == "docker"}
                 expected = {item[0] for item in connection.execute(
                     "SELECT container_name FROM docker_rpc_runs WHERE session_id = ? UNION "
-                    "SELECT container_name FROM check_runs WHERE session_id = ?", (session_id, session_id))}
+                    "SELECT container_name FROM check_runs WHERE session_id = ? UNION "
+                    "SELECT container_name FROM docker_rpc_attempts WHERE session_id = ?", (session_id, session_id, session_id))}
                 if not expected <= registered:
                     raise RuntimeError("Child inventory is incomplete")
                 for child in children:
@@ -133,6 +134,7 @@ class ExecutionStopClient:
                            (session_id,))
         connection.execute("UPDATE execution_children SET state = 'STOPPED' WHERE session_id = ?", (session_id,))
         connection.execute("UPDATE docker_rpc_runs SET phase = 'STOPPED' WHERE session_id = ?", (session_id,))
+        connection.execute("UPDATE docker_rpc_attempts SET phase = 'STOPPED' WHERE session_id = ?", (session_id,))
         connection.execute("UPDATE check_runs SET phase = 'STOPPED' WHERE session_id = ?", (session_id,))
         Vault._record(connection, SignalPulse(source_agent="execution-stop", action_type="RESULT",
             payload={"session_id": session_id, "inspected_at": time.time(), **evidence}))

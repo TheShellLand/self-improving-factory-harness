@@ -76,6 +76,8 @@ class Vault:
                 return None
             if connection.execute("SELECT 1 FROM docker_rpc_runs WHERE phase != 'STOPPED'").fetchone():
                 return None
+            if connection.execute("SELECT 1 FROM docker_rpc_attempts WHERE phase != 'STOPPED'").fetchone():
+                return None
             if connection.execute("SELECT 1 FROM execution_owners WHERE state != 'STOPPED'").fetchone():
                 return None
             if connection.execute("SELECT 1 FROM check_runs WHERE phase != 'STOPPED'").fetchone():

@@ -60,6 +60,9 @@ class DatabaseClient:
             connection.execute("CREATE TABLE IF NOT EXISTS docker_rpc_runs ("
                                "session_id TEXT PRIMARY KEY REFERENCES agent_sessions(session_id), "
                                "container_name TEXT UNIQUE NOT NULL, phase TEXT NOT NULL)")
+            connection.execute("CREATE TABLE IF NOT EXISTS docker_rpc_attempts ("
+                               "operation_id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES agent_sessions(session_id), "
+                               "container_name TEXT UNIQUE NOT NULL, phase TEXT NOT NULL)")
             connection.execute("CREATE TABLE IF NOT EXISTS execution_owners ("
                                "session_id TEXT PRIMARY KEY REFERENCES agent_sessions(session_id), "
                                "owner_id TEXT UNIQUE NOT NULL, host_id TEXT NOT NULL, identity TEXT NOT NULL, "
@@ -107,6 +110,13 @@ class DatabaseClient:
                                "requirements TEXT NOT NULL, version INTEGER NOT NULL, "
                                "status TEXT NOT NULL CHECK(status IN ('RUNNING', 'VERIFIED', 'INCOMPLETE')), "
                                "progress TEXT NOT NULL)")
+            connection.execute("CREATE TABLE IF NOT EXISTS goal_acceptance ("
+                               "session_id TEXT PRIMARY KEY REFERENCES goal_runs(session_id), "
+                               "policy TEXT NOT NULL, policy_hash TEXT NOT NULL)")
+            for operation in ("UPDATE", "DELETE"):
+                connection.execute(f"CREATE TRIGGER IF NOT EXISTS immutable_goal_acceptance_{operation.lower()} "
+                                   f"BEFORE {operation} ON goal_acceptance BEGIN "
+                                   "SELECT RAISE(ABORT, 'Goal acceptance is immutable'); END")
 
 
 def connect(database_path=None):

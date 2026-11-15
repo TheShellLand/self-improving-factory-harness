@@ -69,8 +69,10 @@ class Coordinator:
                     raise RuntimeError("Code changes require the configured gatekeeper")
                 changes = [change.model_dump() for change in outcome.file_changes]
                 verification_id = await self.commit_service.verify(session_id, outcome.commit_message, changes)
-                self.commit_service.apply(session_id, outcome.commit_message, changes,
-                                          verification_id=verification_id)
+                commit_sha = self.commit_service.apply(session_id, outcome.commit_message, changes,
+                                                       verification_id=verification_id)
+                from core.goal_store import GoalStore
+                GoalStore(self.vault).complete_source(session_id, verification_id, commit_sha)
             reflection = self.evolution.reflect_session(issue, session_id)
             if inspect.isawaitable(reflection):
                 await reflection

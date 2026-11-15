@@ -213,7 +213,7 @@ automatically started daemon; local tests do not establish live autonomy.
 - [x] Process one issue with a live agent and retain its events and final result.
 - [ ] Ensure agent loops continuously until `/goal` state requirements are met before declaring a multi-step goal
   completed.
-- [x] Add an opt-in bounded text-goal runner with host-selected verifiers and retained iteration observations; tested with injected runners. Durable `/goal` state, live verification, and source-goal support remain pending.
+- [x] Add bounded text and source goal runners with host-selected verifiers, durable state and retained iterations; live correction is verified below. The `/goal` operator interface remains pending.
 - [x] Distinguish goal deadline expiry from transport/storage timeouts, and verify cleanup, final-summary revalidation, verifier rejection, and no-progress stopping with injected runners.
 - [x] Add opt-in durable text-goal admission and versioned progress tied to active claims, rejecting duplicate starts and stale updates with atomic audit writes.
 - [x] Demonstrate live text-goal correction across two iterations with durable host verification and retained pi events using `scripts.check_live_pi --goal`.
@@ -264,6 +264,19 @@ draft and verified the corrected summary `42`. It retained 901 pi events and
 versioned host decisions in `/tmp/sifh-live-goal-20261109/{vault.db,evidence.json}`
 and completed in 80.122 seconds. This demonstrates the text-only loop, not source
 verification, a `/goal` operator interface, or event transport latency.
+
+Live source-goal correction passed on 2026-11-14: session
+`83c2b173-1fa6-4cb0-8e70-f1ab2e514f28` rejected its first proposal through an
+actual isolated check, verified the corrected second proposal, and promoted exact
+commit `4b19d823af64caeab31b75754029260afccca7c8` in a disposable repository.
+`SourceGoalRunner` reuses the bounded loop, restricts source context and replacements
+to a host allowlist, stores immutable verifier policy identity/limits and preserves
+every Docker invocation. Goal state remains RUNNING after candidate verification
+until the coordinator confirms exact checked promotion, then becomes VERIFIED.
+Evidence is retained in `/tmp/sifh-live-source-goal-retry-20261114`; the preceding
+malformed fenced-JSON attempt remains FAILED in `/tmp/sifh-live-source-goal-20261114`.
+Seven source-goal tests plus invocation-history and changed-daemon cleanup tests
+pass with all 236 regressions. `/goal` admission and browser controls remain below.
 
 Client evidence: `tests/test_pi_client.py` and a successful real pi 1.4.0
 `get_state` check through `scripts/check_pi.py`. See `docs/pi_client.md` for the

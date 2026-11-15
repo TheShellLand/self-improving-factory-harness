@@ -1,9 +1,8 @@
 # Multi-step goal completion contract
 
-Status: design contract for Phase 8; implementation and live verification remain
-pending. The current PiRunner performs one structured invocation. No `/goal`
-command is implemented. The opt-in text runner and durable store described below
-implement a limited subset; source-goal verification and operator controls remain pending.
+Status: bounded durable text/source loops and live correction are implemented.
+PiRunner performs one structured invocation per iteration. The `/goal` operator
+admission interface remains pending; host code explicitly selects the runner.
 
 `core.goal.TextGoalRunner` provides an opt-in text-only building block around a
 runner such as `PiRunner`. The host supplies requirement descriptions and pure,
@@ -26,8 +25,9 @@ recovery and explicit retry create a new session; historical goals stay intact.
 `tests/test_goal_store.py` verifies restart, stale updates, cancellation, and
 rollback on audit failure using temporary SQLite.
 
-This helper does not implement verifier identity/version storage, a `/goal`
-interface, or automatic restart recovery. Transport output bounds and
+The text building block accepts explicit `verifier_policy` metadata; production
+admission must supply a host policy identity/version. A `/goal` interface and
+automatic restart continuation are separate. Transport output bounds and
 cleanup remain the wrapped runner's responsibility. Malformed results and agent
 failures propagate without retries. Verifiers must not block the event loop.
 Only expiration of the runner's own deadline becomes an incomplete deadline
@@ -99,3 +99,44 @@ A live demonstration must retain at least two iterations and show the unmet
 requirement after the first, the final verification evidence, and the resulting
 session/issue states. Passing simulated tests alone cannot complete the Phase 8
 live goal-loop milestone.
+
+## Source goals
+
+`SourceGoalRunner(runner, vault, verification, SourceGoalConfig(...))` reuses the
+text loop's budgets and stopping rules. The host must set an immutable tuple of
+canonical `source_files`; only those bounded regular-file contents enter model
+context, and only their replacements can satisfy the goal. The acceptance
+requirement is every host-selected isolated check against the exact proposal,
+not arbitrary requirements inferred from the user's prose. Source checks use
+the existing `ProposalVerificationClient`, including its exact base/content/image
+binding and isolation rules. Bounded failure feedback drives the next iteration.
+
+The goal stores immutable acceptance metadata and its digest, including verifier
+identity, check policy, requirements, allowlist and limits. Policy drift refuses
+further verification. Every Docker invocation has a separate durable history row;
+one stopped invocation cannot erase an earlier uncertain child. Both launch and
+cleanup must agree on the actual daemon identity before recording STOPPED.
+
+A passing source candidate remains RUNNING. The coordinator independently verifies
+and promotes it through CommitService, then `GoalStore.complete_source` requires
+the APPLIED commit's verification manifest to match that candidate before storing
+VERIFIED. Changed artifacts/messages cannot reuse earlier goal acceptance. A
+commit that survives a later storage failure remains subject to normal recovery;
+it is never silently undone or retried by the goal runner.
+
+After building the API and agent images, run with environment credentials:
+
+```sh
+PYTHONPATH=. python -m scripts.check_source_goal /tmp/new-source-goal-evidence \
+  --provider local-provider --model available-model \
+  --base-url http://model-host:11434/v1 --credential-name MODEL_API_KEY
+```
+
+The helper deliberately requests a wrong first file and a corrected next file,
+retaining actual model events, both check decisions, immutable acceptance policy,
+all child invocations and the verified commit. It requires at least two iterations
+and final VERIFIED state. The 2026-11-14 run retained session
+`83c2b173-1fa6-4cb0-8e70-f1ab2e514f28` and disposable commit
+`4b19d823af64caeab31b75754029260afccca7c8` under
+`/tmp/sifh-live-source-goal-retry-20261114`. The prior malformed response remains
+retained separately; strict result parsing was preserved.

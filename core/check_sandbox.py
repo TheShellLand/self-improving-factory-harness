@@ -144,6 +144,7 @@ class SandboxCheckClient:
             self.vault._record(connection, SignalPulse(source_agent="check-sandbox", action_type="ACTION_START",
                 payload={"session_id": session_id, "run_id": run_id, "container_name": name, "argv": list(command)}))
         created = attempted = False
+        daemon_id = None
         child_id = handle.prepare("docker", {"name": name}) if handle else None
         try:
             async with asyncio.timeout(self.config.timeout):
@@ -151,7 +152,8 @@ class SandboxCheckClient:
                     code, daemon = await self._command("info", "--format", "{{.ID}}")
                     if code or not daemon.strip():
                         raise RuntimeError("Docker daemon identity unavailable")
-                    handle.update(child_id, {"daemon": daemon.decode().strip()})
+                    daemon_id = daemon.decode().strip()
+                    handle.update(child_id, {"daemon": daemon_id})
                 with tempfile.TemporaryDirectory(prefix="sifh-check-input-") as directory:
                     archive = Path(directory) / "source.tar"
                     self.archive(Path(root), archive)
@@ -212,6 +214,13 @@ class SandboxCheckClient:
                 except Exception:
                     stopped = False
                 result["cleanup"] = stopped and (created or not attempted)
+                if handle and attempted and result["cleanup"]:
+                    try:
+                        async with asyncio.timeout(self.config.cleanup_timeout):
+                            code, current_daemon = await self._command("info", "--format", "{{.ID}}")
+                        result["cleanup"] = code == 0 and current_daemon.decode().strip() == daemon_id
+                    except Exception:
+                        result["cleanup"] = False
                 if handle and result["cleanup"]:
                     handle.update(child_id, {"no_launch": not attempted}, stopped=True)
                 if not result["cleanup"]:

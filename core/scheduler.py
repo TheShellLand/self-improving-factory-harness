@@ -71,6 +71,7 @@ class SchedulerClient:
                     ("commit_proposals", "status = 'PREPARED'", "Unresolved Git proposal"),
                     ("execution_owners", "state != 'STOPPED'", "Unresolved execution ownership"),
                     ("docker_rpc_runs", "phase != 'STOPPED'", "Uncertain Docker RPC termination"),
+                    ("docker_rpc_attempts", "phase != 'STOPPED'", "Uncertain prior Docker RPC termination"),
                     ("check_runs", "phase != 'STOPPED'", "Uncertain verification termination")):
                 if connection.execute(f"SELECT 1 FROM {table} WHERE {condition} LIMIT 1").fetchone():
                     blockers.append(reason)

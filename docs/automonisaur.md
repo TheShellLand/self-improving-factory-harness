@@ -82,6 +82,11 @@ model API credential consumer yet.
 
 ## Dependency behavior
 
+Automonisaur's `OllamaClient.chat_forever` is an interactive input loop with
+pickled chat state. It has no host-owned goal requirements, bounded iteration,
+isolated verification or commit linkage. SourceGoalRunner reuses SIFH's existing
+bounded text-goal loop, durable store and exact proposal verifier instead.
+
 No statistics or monotonic clock correlation helper exists in the inspected
 automonisaur helpers. Event latency analysis uses integer nanosecond observations
 and the standard library, with explicit clock bounds and percentile conventions.

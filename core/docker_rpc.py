@@ -230,23 +230,30 @@ class DockerRpcClient(PiClient):
             if self._used:
                 raise ValueError("A Docker RPC client is single-use")
             name = "sifh-rpc-" + uuid4().hex
+            operation_id = str(uuid4())
             self.container_name = name
             with self.vault.database.connect() as connection:
                 connection.execute("BEGIN IMMEDIATE")
                 if not connection.execute("SELECT 1 FROM agent_sessions WHERE session_id = ? "
                                           "AND status = 'RUNNING'", (self.session_id,)).fetchone():
                     raise ValueError("Docker execution requires an active session")
-                if connection.execute("SELECT 1 FROM docker_rpc_runs WHERE session_id = ?",
-                                      (self.session_id,)).fetchone():
+                if (connection.execute("SELECT 1 FROM docker_rpc_runs WHERE session_id = ? AND phase != 'STOPPED'",
+                                       (self.session_id,)).fetchone() or connection.execute(
+                        "SELECT 1 FROM docker_rpc_attempts WHERE session_id = ? AND phase != 'STOPPED'",
+                        (self.session_id,)).fetchone()):
                     raise ValueError("Docker execution already registered for this session")
-                connection.execute("INSERT INTO docker_rpc_runs VALUES (?, ?, 'PREPARED')",
+                connection.execute("INSERT INTO docker_rpc_runs VALUES (?, ?, 'PREPARED') "
+                                   "ON CONFLICT(session_id) DO UPDATE SET container_name = excluded.container_name, phase = 'PREPARED'",
                                    (self.session_id, name))
+                connection.execute("INSERT INTO docker_rpc_attempts VALUES (?, ?, ?, 'PREPARED')",
+                                   (operation_id, self.session_id, name))
                 self.vault._record(connection, SignalPulse(source_agent="docker-rpc", action_type="OBSERVATION",
                     payload={"session_id": self.session_id, "container_name": name, "phase": "PREPARED"}))
             self._used = True
             process = None
             stderr_task = None
             creation_confirmed = False
+            daemon_id = None
             child_id = handle.prepare("docker", {"name": name}) if handle else None
             try:
                 async with asyncio.timeout(self.config.timeout):
@@ -254,7 +261,8 @@ class DockerRpcClient(PiClient):
                         code, daemon = await self._command("info", "--format", "{{.ID}}")
                         if code or not daemon.strip():
                             raise PiAgentError("Docker daemon identity unavailable")
-                        handle.update(child_id, {"daemon": daemon.decode().strip()})
+                        daemon_id = daemon.decode().strip()
+                        handle.update(child_id, {"daemon": daemon_id})
                     env = self.docker_config.environment()
                     env.update(credentials)
                     argv = self.config.create_argv(name, self.session_id)[1:]
@@ -300,12 +308,21 @@ class DockerRpcClient(PiClient):
                     # Interrupted create may still be accepted by the daemon later.
                     certain = stopped and creation_confirmed
                     if handle and certain:
+                        try:
+                            async with asyncio.timeout(self.config.cleanup_timeout):
+                                code, current_daemon = await self._command("info", "--format", "{{.ID}}")
+                            certain = code == 0 and current_daemon.decode().strip() == daemon_id
+                        except Exception:
+                            certain = False
+                    if handle and certain:
                         handle.update(child_id, stopped=True)
                     try:
                         with self.vault.database.connect() as connection:
                             phase = "STOPPED" if certain else "UNCERTAIN"
                             connection.execute("UPDATE docker_rpc_runs SET phase = ? WHERE session_id = ?",
                                                (phase, self.session_id))
+                            connection.execute("UPDATE docker_rpc_attempts SET phase = ? WHERE operation_id = ?",
+                                               (phase, operation_id))
                             self.vault._record(connection, SignalPulse(source_agent="docker-rpc", action_type="OBSERVATION",
                                 payload={"session_id": self.session_id, "container_name": name, "phase": phase}))
                     except Exception as error:

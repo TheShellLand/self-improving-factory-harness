@@ -33,7 +33,7 @@ class TextGoalRunner:
     Cancellation and storage errors propagate to the coordinator.
     """
 
-    def __init__(self, runner, vault, requirements, verifiers, config=None, *, goal_store=None):
+    def __init__(self, runner, vault, requirements, verifiers, config=None, *, goal_store=None, verifier_policy=None):
         if not requirements or any(type(k) is not str or not k or
                                    type(v) is not str or not v for k, v in requirements.items()):
             raise ValueError("Nonempty named requirements are required")
@@ -42,12 +42,36 @@ class TextGoalRunner:
         self._verifiers = dict(verifiers)
         self.config = config or GoalConfig()
         self.goal_store = goal_store
+        self.verifier_policy = copy.deepcopy(verifier_policy)
+        self.supports_source = False
+
+    def _prepare_context(self, context):
+        return context
+
+    async def _verify(self, result, session_id):
+        checks = {}
+        for key in self._requirements:
+            try:
+                checks[key] = self._verifiers[key](result.summary) is True
+            except Exception:
+                checks[key] = False
+        return checks, {}
+
+    def _completion(self, iteration, details):
+        return {"goal_stop": "verified", "iteration": iteration}
+
+    def _progress(self, result, checks):
+        return result.summary, tuple(checks.items())
+
+    def _feedback(self, result, checks, details):
+        return {"summary": result.summary, "verification": checks}
 
     async def __call__(self, issue, session_id, config):
         goal_id = None
         version = None
         if self.goal_store is not None:
-            goal_id, version = self.goal_store.begin(session_id, issue["issue_id"], self._requirements)
+            goal_id, version = self.goal_store.begin(session_id, issue["issue_id"], self._requirements,
+                                                     policy=self.verifier_policy)
 
         def record(payload):
             nonlocal version
@@ -76,30 +100,24 @@ class TextGoalRunner:
                     context["host_goal"] = {"requirements": dict(self._requirements),
                                             "iteration": iteration, "previous": feedback}
                     result = ExecutionOutcome.model_validate(
-                        await self.runner(copy.deepcopy(issue), session_id, context))
+                        await self.runner(copy.deepcopy(issue), session_id, self._prepare_context(context)))
                     encoded = result.model_dump_json()
                     if len(encoded.encode()) > self.config.max_result_bytes:
                         return stop("Goal result output limit exceeded")
                     record({"iteration": iteration, "result": json.loads(encoded)})
-                    if result.file_changes:
+                    if result.file_changes and not self.supports_source:
                         return stop("Text goals cannot verify source proposals")
-                    checks = {}
-                    for key in self._requirements:
-                        try:
-                            passed = self._verifiers[key](result.summary)
-                            checks[key] = passed is True
-                        except Exception:
-                            checks[key] = False
-                    record({"iteration": iteration, "verification": checks})
+                    checks, details = await self._verify(result, session_id)
+                    record({"iteration": iteration, "verification": checks, **details})
                     if result.success and all(checks.values()):
-                        record({"goal_stop": "verified", "iteration": iteration})
+                        record(self._completion(iteration, details))
                         return result
-                    progress = (result.summary, tuple(checks.items()))
+                    progress = self._progress(result, checks)
                     unchanged = unchanged + 1 if progress == previous else 0
                     if unchanged >= self.config.no_progress_limit:
                         return stop("Goal made no progress")
                     previous = progress
-                    feedback = {"summary": result.summary, "verification": checks}
+                    feedback = self._feedback(result, checks, details)
                 return stop("Goal iteration limit exceeded")
         except TimeoutError:
             if not deadline.expired():

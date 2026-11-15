@@ -35,6 +35,7 @@ class Coordinator:
         self.hotloader = hotloader
         self.commit_service = commit_service
         self.supervisor = supervisor
+        self.active_session_id = None
 
     async def run_once(self, *, scheduler_owner=None, ownership_version=None):
         """Process at most one issue. Failed attempts remain visible, not requeued.
@@ -46,8 +47,12 @@ class Coordinator:
         if claim is None:
             return None
         issue, session_id = claim
-        with self.supervisor.execution(session_id) if self.supervisor else nullcontext():
-            return await self._execute(issue, session_id)
+        self.active_session_id = session_id
+        try:
+            with self.supervisor.execution(session_id) if self.supervisor else nullcontext():
+                return await self._execute(issue, session_id)
+        finally:
+            self.active_session_id = None
 
     async def _execute(self, issue, session_id):
         try:

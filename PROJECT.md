@@ -161,7 +161,7 @@ recovery-versus-write races without changing parent files/index on refusal.
   callbacks are supplied; do not trust a user-supplied actor.
 - [x] Expose interactive API documentation at `/docs`.
 - [x] Build the browser dashboard, chat/report form, and task selection controls (Phase 13).
-- [ ] Build browser recovery controls (Phase 13).
+- [x] Build browser recovery controls (Phase 13).
 - [x] Implement production authentication and deployment policy (Phase 14; execution-stop integration remains separate).
 
 Evidence: `tests/test_ui_bridge.py`, console/API tests and the retained Phase 13
@@ -556,7 +556,7 @@ Uses Phases 11–12 and Phase 14's authentication support.
 - [x] Build task submission, chat/report forms, priority, and explicit task selection.
 - [x] Display live progress, audit history, and reasons work is blocked.
 - [x] Display proposed changes, verification results, and resulting commits.
-- [ ] Connect pause/resume, recovery, and retry controls to the backend.
+- [x] Connect pause/resume, recovery, and retry controls to the backend.
 - [ ] Display strategy updates and their evaluation results.
 - [ ] Enforce backend authorization for browser actions and direct API requests.
 - [ ] Demonstrate an authorized user submitting/selecting a task, observing a live

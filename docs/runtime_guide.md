@@ -89,7 +89,10 @@ Tests use disposable state and mock Docker execution. The coordinator integratio
 test uses a deterministic runner, real temporary Git, and real temporary SQLite.
 It does not prove the live autonomous loop is operational. Live container issue
 execution, supervised recovery and durable scheduling have separate real checks;
-live strategy comparisons and browser operation remain unfinished.
+live strategy comparisons and browser operation have retained checks described
+in PROJECT.md. Run `PYTHONPATH=. python -m scripts.run_host` for the combined
+authorized API and fenced worker; see [operator console setup](operator_console.md)
+for required environment settings and the real Chrome verification helper.
 The [reflection client](reflection_client.md) and host
 PiRunner adapter exist; see
 [pi client verification](pi_client.md) for its separate live arithmetic check.

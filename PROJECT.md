@@ -27,7 +27,7 @@ every change. Terminal commands remain appropriate for development and setup.
   Only the parent needs Docker daemon access; child runners do not receive its
   socket or write access to the parent checkout.
 - **Agent protocol:** the host agent adapter uses `pi --mode rpc`. The internal
-  signal model is separate from that wire protocol. Container integration remains pending.
+  signal model is separate from that wire protocol. Container integration is verified in Phase 9.
 - **Git gatekeeper:** agents submit structured file replacements and commit
   messages. The parent applies them through `GatekeeperVault` and GitPython.
   This role is required for autonomous source changes; it is not an optional
@@ -173,7 +173,7 @@ real Chrome workflow below.
 - [x] Deduplicate session-scoped updates and version them transactionally with
   a REFLECTION signal.
 - [x] Load configuration by insertion ID so equal timestamps do not skip updates.
-- [x] Connect a real analysis client (Phase 12; live comparison remains pending).
+- [x] Connect a real analysis client (Phase 12; live comparison verified below).
 - [x] Evaluate drift and measure strategy quality (Phase 12).
 - [x] Handle invalid legacy updates without silently losing later records (Phase 12).
 
@@ -195,7 +195,7 @@ API leaves deduplication to its caller; the coordinator uses session-scoped refl
   temporary Git, including failure and missing-gatekeeper behavior.
 - [x] Connect the pi runner and model configuration (Phase 8); live issue verification remains below.
 - [x] Add durable scheduling and production recovery (Phases 11 and 14).
-- [ ] Connect human controls and demonstrate a live browser-operated workflow (Phase 13).
+- [x] Connect human controls and demonstrate a live browser-operated workflow (Phase 13).
 
 Evidence: `tests/test_coordinator.py`. The coordinator is a library, not an
 automatically started daemon; local tests do not establish live autonomy.
@@ -221,7 +221,7 @@ automatically started daemon; local tests do not establish live autonomy.
   in [the goal completion contract](docs/goal_completion.md).
 - [x] Measure and record live event latency.
 - [x] Define the [live event latency measurement protocol](docs/event_latency.md), distinguishing receipt intervals from source-to-host latency and specifying clock and evidence requirements.
-- [x] Bound host pi event callbacks per operation with a configurable event limit and cleanup on overflow; Docker streaming remains pending.
+- [x] Bound host pi event callbacks per operation with a configurable event limit and cleanup on overflow; Docker streaming is verified in Phase 9.
 - [x] Record monotonic host receipt elapsed times and inter-event intervals; covered by `tests/test_pi_events.py`.
   These host-only measurements are separate from the instrumented transport results below.
 
@@ -559,9 +559,33 @@ Uses Phases 11–12 and Phase 14's authentication support.
 - [x] Connect pause/resume, recovery, and retry controls to the backend.
 - [x] Display strategy updates and their evaluation results.
 - [x] Enforce backend authorization for browser actions and direct API requests.
-- [ ] Demonstrate an authorized user submitting/selecting a task, observing a live
+- [x] Demonstrate an authorized user submitting/selecting a task, observing a live
   run, inspecting its result, and recovering an interrupted attempt through the
   browser without terminal commands after setup.
+
+Real Chrome verification passed on 2026-11-14 through `scripts.check_browser`
+against `scripts.run_host` over HTTPS. All submissions and lifecycle actions after
+setup used browser controls. A host-admitted `/goal` retained two iterations,
+corrected `41` to `42`, and closed only after host verification. A second task
+submitted a source replacement, passed isolated Docker checks, and displayed its
+diff, accepted evidence and applied commit
+`4e6cd2e6bc5394fc36a709cd821e911d479f0490`. The operator then stopped an active
+container attempt, recovered it with actual stop proof, explicitly retried it,
+and observed the new completed attempt while retaining the failed one. Chat,
+priority voting, task selection, pause/resume, live events, and the diagnostic
+REGRESSION comparison were inspected in the browser. Literal HTML input did not
+execute; viewer mutation controls were disabled; persistent token storage was
+empty. All six child IDs and names were independently proven absent on their
+recorded daemon. Screenshots, SQLite, source hashes and evidence remain in
+`/tmp/sifh-browser-retry-20261114`; the earlier invalid fixture-prompt failure is
+preserved separately in `/tmp/sifh-browser-20261114`. The fixture explicitly
+disabled reflection; live analysis and paired evaluation are verified separately
+in Phase 12. Native worker setup and browser operation are documented in
+[the operator console guide](docs/operator_console.md).
+Final verification passed all 267 regression tests, the temporary-vault persistence
+check, JavaScript syntax validation and `bash build.sh`. The fresh API image also
+passed seven real HTTPS authorization checks with verified container cleanup in
+`/tmp/sifh-browser-final-image-tls-20261114`.
 
 ### Phase 14 — Authentication, recovery, and backup/restore
 
@@ -647,13 +671,14 @@ PYTHONPATH=. python -m scripts.test_vault_write
 bash build.sh
 ```
 
-Tests use temporary state and mock Docker execution. Build and HTTP smoke checks
-are separate. No result in this document establishes live model performance.
+Tests use temporary state and mock Docker execution. Build, HTTP, real-container
+and live browser checks are separate. Live model results are limited to the
+retained runs and fixed evaluation suite described above.
 
-Start with Phase 8's live agent client, then Phase 9's container milestone and
-Phase 10's verified proposals. Build Phase 14's recovery and authentication
-support before enabling unattended scheduling or browser operations that need
-it. Continue with scheduling, evaluated reflection, and the web interface.
+All listed phase tasks are complete at their documented verification scope.
+Operate the native worker through the authenticated console, preserve unresolved
+execution blockers, and require verified evidence before promoting source or
+activating strategy proposals.
 Preserve the gatekeeper boundary throughout. Detailed contracts and setup live in
 `docs/signaling_schema.md`, `docs/signaling_flow_map.md`, and `docs/runtime_guide.md`.
 See `docs/recovery.md` for the recovery service contract and API workflow.

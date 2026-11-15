@@ -1,8 +1,9 @@
 # API deployment configuration
 
 This guide covers the Self Improving Factory Harness (SIFH) operator API.
-It does not start a model worker, scheduler,
-or browser dashboard. See [runtime verification](runtime_guide.md) and
+The API image serves the browser dashboard. To start its model worker and
+scheduler, use the native Docker-host entry point described in
+[operator console setup](operator_console.md). See [runtime verification](runtime_guide.md) and
 [recovery operations](recovery.md) for component contracts.
 
 ## Startup configuration

@@ -93,7 +93,10 @@ data volume to retain your database; `sifh-data` above is the name for a new set
 - `core/coordinator.py` processes one issue through an injected runner, optional
   gatekeeper proposal, session-scoped reflection, and configuration reload.
 
-The browser operator interface remains unfinished. The image runs the API and includes Python dependencies and Git;
+The [browser operator console](docs/operator_console.md) supports task/goal
+submission, live audit, source review, scheduling and verified recovery. Run
+`PYTHONPATH=. python -m scripts.run_host` on the configured Docker host for the
+combined API and worker. The image runs the API and includes Python dependencies and Git;
 it does not include a `pi` agent or Docker CLI. `PROJECT.md` distinguishes verified
 phase refactors from features that still need to be built or tested.
 

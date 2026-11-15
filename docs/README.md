@@ -10,6 +10,7 @@ Use each guide's evidence and limitations when assessing readiness.
 | --- | --- |
 | [Runtime](runtime_guide.md) | Environment, Docker helpers, verification commands, and Git boundaries |
 | [Deployment](deployment.md) | API startup, persistent volumes, replacement, and current access restrictions |
+| [Operator console](operator_console.md) | Native host worker, browser controls, immutable goal admission and live Chrome verification |
 | [Automonisaur reuse](automonisaur.md) | Reuse decisions and config/client conventions |
 | [Pi client](pi_client.md) | Implemented host RPC client, runner, event persistence, and live-check helper |
 | [Recovery](recovery.md) | Audited recovery service/API with explicit authorization and supervised stop proof |
@@ -21,7 +22,7 @@ Use each guide's evidence and limitations when assessing readiness.
 
 | Phase | Contract | Current scope |
 | --- | --- | --- |
-| 8 | [Goal completion](goal_completion.md) | Durable text/source loops and live correction; operator admission remains pending |
+| 8 | [Goal completion](goal_completion.md) | Durable text/source loops, immutable operator admission and live browser correction |
 | 8 | [Event latency](event_latency.md) | Live source/host measurement with explicit uncertainty; no sub-50 ms guarantee |
 | 9 | [Docker RPC](docker_rpc.md) | Real-container inference, bounded transport and supervised lifecycle evidence |
 | 10 | [Proposal verification](proposal_verification.md) | Isolated checks and exact-evidence promotion enforcement verified |

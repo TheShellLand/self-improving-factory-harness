@@ -168,7 +168,7 @@ class OperatorApiCheck:
             raise RuntimeError(f"Operator API check failed: {name}")
         return response
 
-    def run(self):
+    def prepare_tls(self):
         self.root.mkdir(parents=True, mode=0o700, exist_ok=False)
         if self.config.docker:
             (self.root / "data").mkdir()
@@ -177,6 +177,9 @@ class OperatorApiCheck:
             "-keyout", str(self.root / "key.pem"), "-out", str(self.root / "certificate.pem")],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30, check=True)
         self.client = OperatorApiCheckClient(f"https://127.0.0.1:{self.port}", self.root / "certificate.pem")
+
+    def run(self):
+        self.prepare_tls()
         source_files = ("core/operator_auth.py", "core/config.py", "ui_backend/bridge.py", "scripts/main.py")
         source_hashes = {name: hashlib.sha256((PROJECT_ROOT / name).read_bytes()).hexdigest() for name in source_files}
         self.source_hashes = source_hashes

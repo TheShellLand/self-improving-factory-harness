@@ -11,6 +11,11 @@ from core.evaluation_runner import EvaluationRunner
 from core.pi_client import PiAgentError
 from core.config import PiAgentConfig
 from core.evaluation_evidence import EvaluationEvidenceClient
+from core.database import DatabaseClient
+from core.evaluation_registry import EvaluationRegistryClient
+from core.operator_views import OperatorViewClient
+from core.strategy_activation import StrategySnapshotClient
+from core.vault import Vault
 
 
 class TestEvaluationRunner(unittest.IsolatedAsyncioTestCase):
@@ -40,6 +45,17 @@ class TestEvaluationRunner(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(len(manifest["attempts"]["baseline"]), 30)
             verifier = EvaluationEvidenceClient()
             self.assertEqual(verifier.verify(root), report)
+            console_db = Path(directory) / "console.db"
+            DatabaseClient(console_db).initialize()
+            snapshots = StrategySnapshotClient(console_db)
+            snapshots.initialize({}, expected_legacy_update_id=0)
+            registry = EvaluationRegistryClient(Vault(console_db))
+            identifier = registry.register(root, actor="operator", reason="Diagnostic review")
+            self.assertEqual(registry.register(root, actor="operator", reason="Repeat review"), identifier)
+            summary = OperatorViewClient(console_db).summary()["strategies"]
+            self.assertEqual(len(summary["evaluations"]), 1)
+            self.assertEqual(summary["evaluations"][0]["report"], report)
+            self.assertEqual(summary["accepted"]["snapshot"], {})
             manifest_path = root / "manifest.json"
             original_manifest = manifest_path.read_text()
             for field in ("baseline_score", "candidate_score"):

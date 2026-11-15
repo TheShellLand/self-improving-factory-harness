@@ -557,7 +557,7 @@ Uses Phases 11–12 and Phase 14's authentication support.
 - [x] Display live progress, audit history, and reasons work is blocked.
 - [x] Display proposed changes, verification results, and resulting commits.
 - [x] Connect pause/resume, recovery, and retry controls to the backend.
-- [ ] Display strategy updates and their evaluation results.
+- [x] Display strategy updates and their evaluation results.
 - [ ] Enforce backend authorization for browser actions and direct API requests.
 - [ ] Demonstrate an authorized user submitting/selecting a task, observing a live
   run, inspecting its result, and recovering an interrupted attempt through the

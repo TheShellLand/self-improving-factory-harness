@@ -2,8 +2,8 @@
 
 This is the evaluation specification for Phase 12. `StrategyEvaluator` implements
 deterministic scoring in `core/evaluation.py`. `EvaluationRunner` implements
-attempt collection with isolated vaults. Live verification, measured
-baseline, adoption gate, and rollback mechanism are not implemented yet.
+attempt collection with isolated vaults. Live measured scores are retained below;
+the opt-in activation/rollback gate is described in `strategy_activation.md`.
 Structural validation by `StrategyProposal` does not establish strategy quality.
 The current reflection and hotloader APIs can save and load structurally valid
 updates without this evaluation; do not connect automatic live reflection to
@@ -172,10 +172,61 @@ events, parsed result or failure category, start/end times, duration, and
 evaluator verdict. Preserve raw responses under the same access controls as
 other model content. Store the complete comparison manifest, per-case counts,
 overall scores, decision, and links to all 60 attempts. Record unavailable token
-usage as unknown, not zero. No measured baseline score is available yet.
+usage as unknown, not zero. The measured text-v1 baseline is reported below.
 
-The future gate must atomically check that the active strategy still matches the
+The opt-in gate atomically checks that the active strategy still matches the
 baseline hash before activating the exact evaluated candidate. A changed baseline
 invalidates the comparison. Rejected candidates remain evidence without becoming
 active updates. Retain the prior accepted snapshot for rollback. Implementing
-and testing this activation and rollback behavior remains a separate task.
+and testing this activation and rollback behavior is documented separately.
+
+## Reproducible live comparison
+
+`scripts.check_live_strategy` copies a retained failed vault read-only, selects its
+actual assistant response and failure results for live analysis, and links the
+resulting proposal to that source session. It never feeds suite answers or scores
+into analysis. It then executes the complete fixed suite with the same client,
+base prompt and provider/model settings for baseline and candidate. A new private
+pi directory for each operation contains only the declared provider definition
+with an environment-variable credential reference; no host auth directory is
+loaded. Client implementation or model-definition drift refuses progress, including
+after provider failures. Pi defaults remain generation settings; model revision
+is not independently immutable. Comparison evidence therefore remains diagnostic.
+
+```sh
+PYTHONPATH=. python -m scripts.check_live_strategy /tmp/new-strategy-evidence \
+  --source-vault /path/to/retained/failed/vault.db \
+  --provider local-provider --model available-model \
+  --base-url http://model-host:11434/v1 --credential-name MODEL_API_KEY
+PYTHONPATH=. python -m scripts.check_evaluation /tmp/new-strategy-evidence/comparison
+PYTHONPATH=. python -m scripts.check_strategy_refusal /tmp/new-strategy-evidence
+```
+
+The source vault must contain one unambiguous failed attempt. Set `MODEL_API_KEY`
+in the invoking environment. A null or malformed analysis proposal is retained
+without inventing a candidate. Interrupted comparisons retain INCONCLUSIVE state;
+there is no selective attempt retry. Refusal checking requires a verified
+REGRESSION or NO_CHANGE and confirms the accepted snapshot remains byte-equivalent.
+`CriticModule.identify_experience_drift(directory)` returns the same verified
+paired outcome report without mutating evaluation evidence.
+
+The 2026-11-14 run in `/tmp/sifh-live-strategy-20261114` analyzed real malformed
+source-goal session `5f4cd910-36e4-4d55-80ac-a421cbcf392b` using host pi 1.5.0,
+`ollama_gpu_1080ti_tailscale` / `gemma4:12b`. Proposal version 1 assigned contextual
+values `schema_adherence=1.5` and `json_format=1.5`. All 60 attempts were retained
+and artifact/linkage verification passed read-only. Results:
+
+| Case | Baseline / 5 | Candidate / 5 |
+| --- | ---: | ---: |
+| sum | 5 | 5 |
+| sort | 5 | 5 |
+| extract | 5 | 5 |
+| unicode | 0 | 0 |
+| missing-context | 5 | 4 |
+| no-tools | 5 | 5 |
+
+Baseline scored 25/30 (83.33%), candidate 24/30 (80.00%), a −3.33 percentage-point
+REGRESSION. The critical missing-context failure independently rejects the
+candidate. Version 0 remained `{}`, and the actual activation service refused
+adoption with an audit trail. This reports a measured regression on a small fixed
+suite, not general model quality, parameter training, or improvement.

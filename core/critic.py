@@ -35,5 +35,7 @@ class CriticModule:
                     traces.append(dict(row))
         return traces
 
-    def identify_experience_drift(self):
-        raise NotImplementedError("Experience drift requires an analysis provider")
+    def identify_experience_drift(self, evaluation_directory):
+        """Read verified paired quality outcomes; never infer drift from success flags."""
+        from core.evaluation_evidence import EvaluationEvidenceClient
+        return EvaluationEvidenceClient().verify(evaluation_directory)

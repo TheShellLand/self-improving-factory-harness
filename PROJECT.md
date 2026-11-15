@@ -174,7 +174,7 @@ Evidence: `tests/test_ui_bridge.py` and recovery API tests in
   a REFLECTION signal.
 - [x] Load configuration by insertion ID so equal timestamps do not skip updates.
 - [x] Connect a real analysis client (Phase 12; live comparison remains pending).
-- [ ] Evaluate drift and measure strategy quality (Phase 12).
+- [x] Evaluate drift and measure strategy quality (Phase 12).
 - [x] Handle invalid legacy updates without silently losing later records (Phase 12).
 
 Evidence: `tests/test_convergence.py` and `tests/test_coordinator.py`.
@@ -473,7 +473,7 @@ Depends on Phases 8–10.
 - [x] Handle invalid updates without silently losing later records.
 - [x] Define an evaluation task set, baseline, success metric, and regression
   threshold before automatically adopting changes.
-- [ ] Evaluate strategy quality and drift using recorded outcomes.
+- [x] Evaluate strategy quality and drift using recorded outcomes.
 - [x] Implement deterministic text-suite scoring with incomplete-evidence and regression checks.
 - [x] Collect paired evaluation attempts in isolated vaults with retained results and cancellation evidence.
 - [x] Record declared execution provenance and reject changes to captured client settings during evaluation.
@@ -488,9 +488,9 @@ Depends on Phases 8–10.
 - [x] Verify saved evaluation artifact hashes, report consistency, and database session/result linkage read-only.
 - [x] Define the [strategy activation and rollback contract](docs/strategy_activation.md), including exact snapshot restoration, atomic version checks, and restart behavior.
 - [x] Preserve the accepted baseline for failed evaluations and provide exact snapshot restoration after a failed host acceptance check (opt-in snapshot mode; injected-provider verification).
-- [ ] Demonstrate a live, traceable analysis update and repeatable comparison
+- [x] Demonstrate a live, traceable analysis update and repeatable comparison
   reporting improvement, regression, or no change.
-- [x] Test rejection and rollback of harmful or invalid updates (opt-in snapshot mode; live demonstration remains pending).
+- [x] Test rejection and rollback of harmful or invalid updates (opt-in snapshot mode; live regression refusal verified, exact restoration covered by injected-provider tests).
 
 Persisting a configuration update alone does not establish improvement.
 `PiReflectionClient` connects the bounded pi transport to asynchronous session
@@ -521,8 +521,8 @@ fixed cases, paired baseline/candidate runs, exact scoring, and zero per-case
 regression tolerance. `StrategyEvaluator` implements scoring, covered by
 `tests/test_evaluation.py`. `EvaluationRunner` collects isolated attempts and
 scores them; `tests/test_evaluation_runner.py` verifies the collection flow with
-an injected client. Live verification, full comparison-manifest validation,
-and measured live scores remain unimplemented. Opt-in `StrategySnapshotClient`
+an injected client. Live scores and read-only comparison-manifest verification
+are retained below. Opt-in `StrategySnapshotClient`
 activation requires a verified IMPROVEMENT plus a host execution-provenance
 authorization callback; the default legacy reflection loader remains ungated until
 explicit snapshot-mode initialization. Eleven tests in
@@ -531,6 +531,23 @@ preservation, retained evidence, harmful/invalid/stale rejection, concurrent
 activation, idempotency, transaction rollback, restart loading, admission refusal
 for corrupt accepted state, and per-claim configuration capture. These injected
 evaluations establish state handling, not model quality or production authorization.
+
+Live paired evaluation completed on 2026-11-14 through `scripts.check_live_strategy`.
+Real pi 1.5.0 analysis of failed source-goal session
+`5f4cd910-36e4-4d55-80ac-a421cbcf392b` proposed `schema_adherence=1.5` and
+`json_format=1.5` as version 1; these are prompt-context values, not trained weights.
+The fixed six-case, five-repetition suite retained all 60 attempts using the same
+host pi client and `ollama_gpu_1080ti_tailscale` / `gemma4:12b`, with a fresh private
+config directory per invocation and client/definition drift checks. Baseline
+passed 25/30 (83.33%); candidate passed 24/30 (80.00%), a −3.33 percentage-point
+REGRESSION. Both missed all five Unicode cases; the candidate additionally missed
+one missing-context case, violating the critical-case rule. Baseline version 0
+remained exactly `{}`. The actual activation service refused this verified
+regression and retained its rejection audit. Artifacts and reproducible checks
+are in `/tmp/sifh-live-strategy-20261114`, including copied original evidence,
+analysis, 60 isolated vault/result pairs, manifest, report and activation refusal.
+`scripts.check_evaluation` verified the saved comparison read-only. The provider
+model ID is mutable; the result is diagnostic and confers no activation authority.
 
 ### Phase 13 — Web interface and human controls
 

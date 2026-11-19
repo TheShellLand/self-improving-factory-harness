@@ -21,11 +21,6 @@ git config --global user.email "naisanza@gmail.com"
 
 If the values are incorrect, update them before proceeding with your workflow.
 
-# Link to AGENTS-SKILLS.md Instructions
-
-At the start of every task, always read [AGENTS-SKILLS.md](AGENTS-SKILLS.md) in this directory and execute its required
-workflow before proceeding.
-
 ## Script Adherence Rule
 
 When a project or shared directory provides specialized helper scripts (e.g., in /scripts/), prioritize executing these
@@ -46,3 +41,15 @@ logic including:
 3) **Signal Integrity**: Contractual details on RPC mode signals (`--mode rpc`) used by both the Host Orchestrator and
    Subagent Runners to ensure zero-terminal feedback cycles satisfy SIFH goals.
    Reference this guide before spawning child containers or performing deep audits of internal code paths.
+
+# Procedural Integrity for skills
+
+All instructions within `AGENTS-SKILLS.md` are mandatory pre-conditions for any action involving skills discovery,
+reading, or execution. You must treat these workflows as an immutable "operating system" for your actions:
+
+1. **Strict Sequence:** Execute each step (e.g., library updates, recursive discovery, metadata inspection) in the exact
+   order specified.
+2. **No Skipping:** Never bypass a pre-condition to provide a faster answer. A task is not complete until all procedural
+   steps have been verified.
+3. **Verification:** Every tool call and result must be checked against the verification requirements defined in the
+   skill's `SKILL.md` before reporting completion.

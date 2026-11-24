@@ -675,7 +675,12 @@ Tests use temporary state and mock Docker execution. Build, HTTP, real-container
 and live browser checks are separate. Live model results are limited to the
 retained runs and fixed evaluation suite described above.
 
-All listed phase tasks are complete at their documented verification scope.
+All listed phase tasks have checked-in implementations at their documented scope.
+The [task-by-task audit](docs/task_audit.md) maps all 142 entries to source and
+coverage. Its 2026-11-24 recheck passed 267 tests but identified 20 entries whose
+historical live/build evidence cannot currently be reconfirmed: the cited
+temporary artifacts and built Docker images are absent. Checked boxes retain
+the historical results above; they are not a fresh deployment certification.
 Operate the native worker through the authenticated console, preserve unresolved
 execution blockers, and require verified evidence before promoting source or
 activating strategy proposals.

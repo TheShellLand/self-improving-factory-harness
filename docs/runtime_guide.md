@@ -125,5 +125,7 @@ API until the host supplies its recovery adapter. For supervised execution, use
 `ExecutionSupervisor` with a stable `SIFH_HOST_ID`, pass it to `Coordinator`,
 and construct `RecoveryService` with `ExecutionStopClient(supervisor)`.
 See [execution-stop verification](execution_stop.md) for identity and fence rules.
-No automatic recovery daemon or recovery UI is implemented yet.
+No automatic recovery daemon is implemented. The authenticated recovery UI is
+available through the [operator console](operator_console.md); the native host
+entry point supplies the required stop verifier and recovery adapter.
 See [recovery operations](recovery.md) for evidence checks and the recovery order.

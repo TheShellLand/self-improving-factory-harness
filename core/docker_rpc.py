@@ -1,4 +1,4 @@
-"""Session-bound text-only Docker RPC transport with conservative cleanup."""
+"""Session-bound Docker RPC transport with conservative cleanup."""
 import asyncio
 import json
 import os
@@ -7,6 +7,8 @@ import io
 import tarfile
 import time
 from uuid import uuid4
+
+from automon.helpers.osWrapper import environ
 
 from core.config import PiAgentConfig, DockerConfig
 from core.pi_client import PiClient, PiAgentError
@@ -28,18 +30,29 @@ class DockerRpcRunner:
 
     async def __call__(self, issue, session_id, config):
         client = DockerRpcClient(self.vault, session_id, self.config)
-        return await PiRunner(client, vault=self.vault)(issue, session_id, config)
+        runner = PiRunner(client, vault=self.vault, allow_shell=self.config.allow_shell,
+                          allow_apt=self.config.allow_apt)
+        return await runner(issue, session_id, config)
 
 
 class DockerRpcConfig(PiAgentConfig):
-    def __init__(self, *, image=None, network="none", credential_names=(),
+    def __init__(self, *, image=None, network=None, credential_names=(), allow_shell=None,
+                 allow_apt=None,
                  max_output_bytes=16777216, provider_config=None, measure_latency=False, **kwargs):
         super().__init__(**kwargs)
         self.image = image if image is not None else os.getenv("SMELT_AGENT_IMAGE", "smelt_agent")
         if not isinstance(self.image, str) or not self.image.strip() or self.image.startswith("-") or "\0" in self.image:
             raise ValueError("A Docker image is required")
+        network = network if network is not None else os.getenv("SMELT_AGENT_NETWORK", "none")
         if not isinstance(network, str) or not network.strip() or network.startswith("-") or "\0" in network:
             raise ValueError("A Docker network is required")
+        self.allow_shell = allow_shell if allow_shell is not None else environ("SMELT_AGENT_ALLOW_SHELL", False)
+        if type(self.allow_shell) is not bool:
+            raise ValueError("SMELT_AGENT_ALLOW_SHELL must be true or false")
+        self.allow_apt = allow_apt if allow_apt is not None else environ("SMELT_AGENT_ALLOW_APT", False)
+        if type(self.allow_apt) is not bool:
+            raise ValueError("SMELT_AGENT_ALLOW_APT must be true or false")
+        self.allow_shell = self.allow_shell or self.allow_apt
         if type(max_output_bytes) is not int or max_output_bytes < 1:
             raise ValueError("max_output_bytes must be positive")
         if not isinstance(credential_names, (list, tuple)) or any(
@@ -68,12 +81,21 @@ class DockerRpcConfig(PiAgentConfig):
 
     def argv(self):
         args = super().argv()
+        if self.allow_shell:
+            tool_index = args.index("--no-tools")
+            args[tool_index:tool_index + 1] = ["--tools", "bash"]
         return args + ["--thinking", "off"] if self.provider_config is not None else args
 
     def create_argv(self, name, session_id):
         args = ["docker", "create", "--name", name, "--label", f"smelt.session={session_id}",
-                "--network", self.network, "--user", "node", "--workdir", "/workspace",
-                "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-i"]
+                "--network", self.network, "--workdir", "/workspace",
+                "--security-opt", "no-new-privileges", "-i"]
+        if self.allow_apt:
+            # The provider model file lives under this home in both worker modes.
+            args.extend(["--user", "root", "--env", "HOME=/home/node",
+                         "--env", "DEBIAN_FRONTEND=noninteractive"])
+        else:
+            args.extend(["--user", "node", "--cap-drop", "ALL"])
         for key in self.credential_names:
             args.extend(["--env", key])
         if self.measure_latency:

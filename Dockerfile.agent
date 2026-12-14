@@ -1,9 +1,15 @@
 FROM node:24-bookworm-slim
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends python3-venv \
+    && rm -rf /var/lib/apt/lists/*
 RUN npm install --global @earendil-works/pi-coding-agent@1.4.0 \
     && npm cache clean --force
 RUN mkdir -p /workspace /home/node/.pi/agent && chown -R node:node /workspace /home/node/.pi
 COPY scripts/pi_source_timing.mjs /opt/smelt/pi_source_timing.mjs
 USER node
+RUN python3 -m venv /home/node/.venv
+ENV NPM_CONFIG_PREFIX=/home/node/.npm-global
+ENV PATH="/home/node/.venv/bin:/home/node/.npm-global/bin:${PATH}"
 WORKDIR /workspace
 ENTRYPOINT ["pi"]
 CMD ["--mode", "rpc", "--no-session", "--no-tools", "--no-extensions", "--no-skills", "--no-prompt-templates", "--no-themes"]

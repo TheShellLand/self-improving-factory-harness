@@ -1,7 +1,7 @@
 # Docker RPC lifecycle acceptance contract
 
 This contract defines the Phase 9 transport milestone. `DockerRpcClient` implements
-the text-only transport and has real offline lifecycle evidence. Failure modes
+the RPC transport and has real offline lifecycle evidence. Failure modes
 are tested with injected Docker responses. Real-daemon fault injection, production
 recovery integration, and container inference remain pending.
 See [runtime setup](runtime_guide.md) for existing helpers and
@@ -15,10 +15,11 @@ so a host restart can discover and stop the exact child. Use a unique container
 name and host-selected labels; never accept identity from model output. Record
 the resolved image ID as execution evidence.
 
-The child runs as an unprivileged user without the Docker socket, parent checkout
-mounts, or host pi configuration directories. The first milestone is text-only:
-no repository mount is required. Keep the image's disabled tools, extensions,
-skills, templates, themes, and session persistence settings. The host selects
+The child runs as an unprivileged user by default. Both worker modes omit the
+Docker socket, parent checkout mounts, and host pi configuration directories.
+The host can enable Bash for dependency installation. Tools are disabled by default.
+Extensions, skills,
+templates, themes, and session persistence stay disabled. The host selects
 network access required by the provider; offline checks retain networking disabled.
 
 A config class retrieves explicitly selected provider credentials from the host
@@ -100,6 +101,31 @@ image must already exist. Network defaults to `none`; select an appropriate
 network explicitly for inference. `credential_names=("PROVIDER_API_KEY",)` forwards
 only those variables to the child, with exact values retrieved inside the config.
 Host pi configuration and stored authentication are not forwarded.
+
+To let a worker install dependencies during a run, set
+`SMELT_AGENT_ALLOW_SHELL=true` on the orchestrator or pass `allow_shell=True`
+to `DockerRpcConfig`. This enables pi's Bash tool inside the worker. Set
+`SMELT_AGENT_NETWORK` or pass `network=` to select a Docker network with access
+to the package registries and model provider you use. For example:
+
+```sh
+export SMELT_AGENT_ALLOW_SHELL=true
+export SMELT_AGENT_NETWORK=bridge
+```
+
+The worker can use `pip install` in its virtual environment or
+`npm install -g` in its user-owned prefix. Installed commands are on the
+worker's PATH and disappear when the container is removed. Shell commands and
+package code can access credentials forwarded to that worker. Keep only the
+credentials it needs in the container.
+
+For Debian system packages, set `SMELT_AGENT_ALLOW_APT=true` on the
+orchestrator or pass `allow_apt=True` to `DockerRpcConfig`. This enables
+Bash and runs the worker as root inside its disposable container so it can
+run `apt-get update && apt-get install -y <package>`. Select a network
+that reaches your Debian mirrors, such as `SMELT_AGENT_NETWORK=bridge`.
+Package availability depends on the image's Debian repositories and
+architecture. Installations are discarded when the worker is removed.
 
 The inherited record/event/time limits apply; `max_output_bytes` defaults to
 16 MiB of stdout per operation. All protocol overflows abort. Stderr is drained

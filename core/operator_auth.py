@@ -5,6 +5,7 @@ import hmac
 import json
 import math
 import os
+import secrets
 import time
 from urllib.parse import urlsplit
 
@@ -30,6 +31,22 @@ class OperatorPrincipal:
 
 
 class OperatorAuthConfig:
+    @staticmethod
+    def bootstrap_local_token():
+        if "SMELT_OPERATOR_CREDENTIALS" in os.environ:
+            return None
+        if os.getenv("SMELT_OPERATOR_ALLOW_HTTP") != "true":
+            raise ValueError("Startup tokens require SMELT_OPERATOR_ALLOW_HTTP=true")
+        token = secrets.token_urlsafe(32)
+        os.environ["SMELT_OPERATOR_CREDENTIALS"] = json.dumps([{
+            "credential_id": "local-operator",
+            "actor": "local-operator",
+            "token": token,
+            "permissions": ["audit.read", "issue.submit", "issue.vote"],
+            "expires_at": int(time.time()) + 86400,
+        }])
+        return token
+
     def __init__(self, *, allow_http=None, allowed_origins=None):
         try:
             raw = os.getenv("SMELT_OPERATOR_CREDENTIALS")

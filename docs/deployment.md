@@ -68,6 +68,14 @@ configuration is under development and is not part of this API procedure.
 
 ## Deployment procedure
 
+For a local console, publish the API on loopback and pass
+`-e SMELT_OPERATOR_ALLOW_HTTP=true -e SMELT_PRINT_STARTUP_TOKEN=true` to
+`docker run`. When the credential registry is unset, the API generates a
+24-hour token at process startup and prints it once to container stdout.
+Run `bash token.sh` to see the startup token for `smelt-api`. If the same
+container has restarted, use the last token shown. Docker retains these
+credentials in its logs, so use this option only for local development.
+
 Run from the repository root with Docker running. Use the documented build helper:
 
 ```sh

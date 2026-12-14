@@ -51,6 +51,9 @@ class ApiConfig:
         if type(local_development) is not bool:
             raise ValueError("Local development must be explicitly selected")
         self.local_development = local_development
+        self.print_startup_token = environ("SMELT_PRINT_STARTUP_TOKEN", False)
+        if type(self.print_startup_token) is not bool:
+            raise ValueError("SMELT_PRINT_STARTUP_TOKEN must be true or false")
         self.tls_cert_file = os.getenv("SMELT_TLS_CERT_FILE")
         self.tls_key_file = os.getenv("SMELT_TLS_KEY_FILE")
         if bool(self.tls_cert_file) != bool(self.tls_key_file):

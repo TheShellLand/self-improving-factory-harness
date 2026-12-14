@@ -1,4 +1,4 @@
-# Self Improving Factory Harness (SIFH)
+# SMELT (Self-improving Model Execution Loop with Tests)
 
 read PROJECT.md when it's time to work.
 
@@ -44,7 +44,7 @@ logic including:
    `test.sh` (located in project root).
 2) **Environment Context**: Mandatory `$PYTHONPATH=.` settings and dependency installation steps via `requirements.txt`.
 3) **Signal Integrity**: Contractual details on RPC mode signals (`--mode rpc`) used by both the Host Orchestrator and
-   Subagent Runners to ensure zero-terminal feedback cycles satisfy SIFH goals.
+   Subagent Runners to ensure zero-terminal feedback cycles satisfy SMELT goals.
    Reference this guide before spawning child containers or performing deep audits of internal code paths.
 
 # Procedural Integrity for skills

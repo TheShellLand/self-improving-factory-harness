@@ -18,10 +18,10 @@ class TestPiAgentConfig(unittest.TestCase):
         self.assertNotIn("--model", config.argv())
         self.assertNotIn("--provider", config.argv())
 
-    @patch.dict(os.environ, {"SIFH_PI_EXECUTABLE": "/path with spaces/pi",
-                            "SIFH_MODEL": "false", "SIFH_PROVIDER": "true",
-                            "SIFH_TIMEOUT": "12.5", "SIFH_PI_CLEANUP_TIMEOUT": "2.5",
-                            "SIFH_PI_MAX_RECORD_BYTES": "2048"}, clear=True)
+    @patch.dict(os.environ, {"SMELT_PI_EXECUTABLE": "/path with spaces/pi",
+                            "SMELT_MODEL": "false", "SMELT_PROVIDER": "true",
+                            "SMELT_TIMEOUT": "12.5", "SMELT_PI_CLEANUP_TIMEOUT": "2.5",
+                            "SMELT_PI_MAX_RECORD_BYTES": "2048"}, clear=True)
     def test_environment_and_overrides(self):
         config = PiAgentConfig()
         self.assertEqual(config.argv()[0], "/path with spaces/pi")
@@ -49,8 +49,8 @@ class TestPiAgentConfig(unittest.TestCase):
             for value in values:
                 with self.subTest(setting=setting, value=value), self.assertRaises(ValueError):
                     PiAgentConfig(**{setting: value})
-        for name in ("SIFH_PI_EXECUTABLE", "SIFH_MODEL", "SIFH_PROVIDER", "SIFH_TIMEOUT",
-                     "SIFH_PI_CLEANUP_TIMEOUT", "SIFH_PI_MAX_RECORD_BYTES"):
+        for name in ("SMELT_PI_EXECUTABLE", "SMELT_MODEL", "SMELT_PROVIDER", "SMELT_TIMEOUT",
+                     "SMELT_PI_CLEANUP_TIMEOUT", "SMELT_PI_MAX_RECORD_BYTES"):
             with self.subTest(name=name), patch.dict(os.environ, {name: ""}):
                 with self.assertRaises(ValueError):
                     PiAgentConfig()
@@ -64,7 +64,7 @@ class TestPiAgentConfig(unittest.TestCase):
         environment["OPENAI_API_KEY"] = "changed"
         self.assertEqual(config.environment()["OPENAI_API_KEY"], " 'exact secret' ")
 
-    @patch.dict(os.environ, {"SIFH_PI_MAX_EVENTS": "12"}, clear=True)
+    @patch.dict(os.environ, {"SMELT_PI_MAX_EVENTS": "12"}, clear=True)
     def test_event_limit_environment_and_override(self):
         self.assertEqual(PiAgentConfig().max_events, 12)
         self.assertEqual(PiAgentConfig(max_events=2).max_events, 2)

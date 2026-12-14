@@ -1,8 +1,8 @@
-# Self Improving Factory Harness (SIFH): specification and phase progress
+# SMELT (Self-improving Model Execution Loop with Tests): specification and phase progress
 
 ## Objective
 
-Build Self Improving Factory Harness (SIFH), an orchestration harness for agent
+Build SMELT (Self-improving Model Execution Loop with Tests), an orchestration harness for agent
 and subagent management. The harness owns task claims, execution lifecycle,
 isolated execution, evidence, verification, code promotion, and recovery. Agents
 perform the work within those boundaries. Reflection uses execution outcomes to
@@ -15,7 +15,7 @@ every change. Terminal commands remain appropriate for development and setup.
 
 - **Reuse automonisaur first:** inspect its existing functions and classes before
   adding an implementation. Import suitable functionality directly. When an
-  existing helper cannot preserve SIFH's behavior, document the reason for a local
+  existing helper cannot preserve SMELT's behavior, document the reason for a local
   implementation. Prefer objects, separate configuration into `*Config` classes,
   and put connections to external systems in `*Client` classes.
 - **Environment credentials:** tokens, keys, secrets, and passwords must come
@@ -662,6 +662,17 @@ and restore administration CLI also passed independently using
 `/tmp/sifh-backup-cli-20261114` and `/tmp/sifh-restore-cli-20261114`.
 
 ## Verification and next work
+
+### API startup regression
+
+- [x] Restore modules still imported after cleanup commit `fcae16d`.
+  The API and vault write check failed with `ModuleNotFoundError` for
+  `core.database_fence`. Restoring the 11 modules needed by the surviving code
+  and tests resolved the missing imports. On 2026-12-14, all 124 current tests
+  and the temporary-vault write check passed in a fresh Python 3.13 environment.
+  The API returned HTTP 200 at `/`, `/docs`, and `/healthz` on localhost.
+  The checkout's existing `.venv` points to an unavailable interpreter and
+  needs to be recreated for local use.
 
 Run the complete regression suite with the configured interpreter:
 

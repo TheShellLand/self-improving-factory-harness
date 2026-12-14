@@ -1,9 +1,9 @@
-# Self Improving Factory Harness (SIFH)
+# SMELT (Self-improving Model Execution Loop with Tests)
 
 An agent orchestration harness for managing tasks, agents, and isolated subagents,
 retaining execution evidence, and controlling proposed code and strategy changes.
 
-SIFH provides the execution lifecycle around agents: task claims, protocol events,
+SMELT provides the execution lifecycle around agents: task claims, protocol events,
 verification boundaries, Git promotion, reflection, and recovery. It processes one
 model task at a time. The planned browser interface is an operator console for
 the harness. Host and container agent execution, durable scheduling, checked
@@ -23,7 +23,7 @@ PYTHONPATH=. .venv/bin/python -m scripts.main
 ```
 
 The API listens on port 8000; interactive API documentation is at `/docs`.
-Set `SIFH_DB_PATH` to choose a database location. The default is
+Set `SMELT_DB_PATH` to choose a database location. The default is
 `history_vault.db` in the repository root. Initialization creates missing tables
 and upgrades the original issue-status constraint while preserving records.
 Other incompatible schemas require an explicit migration. Environment
@@ -40,24 +40,18 @@ curl -X POST http://localhost:8000/api/report-bug \
 
 ```sh
 bash build.sh
-docker run --rm -p 8000:8000 -e SIFH_DB_PATH=/data/history_vault.db \
-  -v sifh-data:/data sifh_runtime
+docker run --rm -p 8000:8000 -e SMELT_DB_PATH=/data/history_vault.db \
+  -v smelt-data:/data smelt_factory
 ```
 
 `bash run.sh` starts an idle development container with the checkout mounted.
 `bash test.sh` opens an interactive shell with the same mount. Both helpers work
-from any directory, including checkout paths containing spaces. Set `SIFH_IMAGE`
+from any directory, including checkout paths containing spaces. Set `SMELT_IMAGE`
 to override their image tag. See [the runtime guide](docs/runtime_guide.md).
 
-All project environment variables now use `SIFH_` instead of `SIF_`; old names
-are no longer read as configuration. Rename exported settings and deployment
-configuration, preserving their values, especially the database path. Provider
-credentials and standard variables such as `DOCKER_HOST` and `PYTHONPATH` retain
-their existing names.
-
-When upgrading an existing deployment, update exported variables to `SIFH_DB_PATH`
-and `SIFH_IMAGE`, and rebuild the image as `sifh_runtime`. Reuse the existing Docker
-data volume to retain your database; `sifh-data` above is the name for a new setup.
+Project settings use the `SMELT_` prefix. When upgrading, rename your exported
+settings and preserve their values, especially the database path. Reuse your
+existing Docker data volume. See the [deployment migration](docs/deployment.md#configuration).
 
 ## Components
 

@@ -10,10 +10,10 @@ class TestOrchestration(unittest.TestCase):
         popen.return_value = MagicMock(returncode=0)
         popen.return_value.communicate.return_value = ("Sandbox active\n", "")
         engine = DockerOrchestrationEngine()
-        task = engine.spawn_child("sifh_runtime", ["echo", "Sandbox active"])
+        task = engine.spawn_child("smelt_factory", ["echo", "Sandbox active"])
         self.assertEqual(engine.get_status(task).status, "COMPLETED")
         self.assertEqual(engine.get_status(task).output, ["Sandbox active"])
-        self.assertIn("SIFH_VIEWPORT=1920x1080", popen.call_args.args[0])
+        self.assertIn("SMELT_VIEWPORT=1920x1080", popen.call_args.args[0])
         engine.cleanup_all()
         self.assertIsNone(engine.get_status(task))
 
@@ -24,7 +24,7 @@ class TestOrchestration(unittest.TestCase):
         popen.return_value = MagicMock(returncode=1)
         popen.return_value.communicate.return_value = ("", "failed")
         engine = DockerOrchestrationEngine()
-        task = engine.spawn_child("sifh_runtime", ["false"])
+        task = engine.spawn_child("smelt_factory", ["false"])
         self.assertEqual(engine.get_status(task).status, "FAILED")
         self.assertEqual(engine.get_status(task).error, "failed")
 
@@ -35,7 +35,7 @@ class TestOrchestration(unittest.TestCase):
             subprocess.TimeoutExpired("docker", 1), ("partial", "")]
         remove.return_value = MagicMock(returncode=0)
         engine = DockerOrchestrationEngine(timeout=1)
-        task = engine.spawn_child("sifh_runtime", ["sleep", "60"])
+        task = engine.spawn_child("smelt_factory", ["sleep", "60"])
         popen.return_value.kill.assert_called_once()
         self.assertEqual(remove.call_args.args[0], ["docker", "rm", "-f", task])
         self.assertEqual(engine.get_status(task).status, "FAILED")
@@ -44,5 +44,5 @@ class TestOrchestration(unittest.TestCase):
     @patch("core.orchestrator_manager.subprocess.Popen", side_effect=FileNotFoundError("docker"))
     def test_missing_docker_is_a_failed_task(self, popen):
         engine = DockerOrchestrationEngine()
-        task = engine.spawn_child("sifh_runtime", ["true"])
+        task = engine.spawn_child("smelt_factory", ["true"])
         self.assertEqual(engine.get_status(task).status, "FAILED")

@@ -2,14 +2,14 @@
 set -euo pipefail
 PROJECT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # Execute an agent-specific command (or keep alive) within a sandbox
-IMAGE="${SIFH_IMAGE:-sifh_runtime}"
+IMAGE="${SMELT_IMAGE:-smelt_factory}"
 CONTAINER_NAME="subagent_$(date +%s)"
 
 echo "Starting subagent $CONTAINER_NAME..."
 docker run -d \
     --name "$CONTAINER_NAME" \
     --network host \
-    -e SIFH_VIEWPORT="1920x1080" \
+    -e SMELT_VIEWPORT="1920x1080" \
     -v "$PROJECT_DIR:/app" \
     -w /app \
     "$IMAGE" tail -f /dev/null

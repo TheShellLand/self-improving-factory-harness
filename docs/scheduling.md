@@ -102,8 +102,8 @@ then cancels with bounded cleanup. Interrupted sessions remain RUNNING until
 explicit recovery; resume does not retry them. Backend authorization must protect
 the service's host entry points; browser/API integration is tracked in Phase 13.
 
-`SIFH_SCHEDULER_POLL` defaults to 0.25 seconds, `SIFH_SHUTDOWN_GRACE` to 30,
-and `SIFH_SHUTDOWN_CLEANUP` to 30. Values must be finite and positive. Status
+`SMELT_SCHEDULER_POLL` defaults to 0.25 seconds, `SMELT_SHUTDOWN_GRACE` to 30,
+and `SMELT_SHUTDOWN_CLEANUP` to 30. Values must be finite and positive. Status
 reports desired mode, current owner/version, active sessions and independent
 blocking reasons. Ownership and control changes are audited transactionally.
 

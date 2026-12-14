@@ -39,7 +39,7 @@ all mean uncertain termination. Return a refusal rather than truthy status text.
 
 `ExecutionSupervisor` holds a nonreentrant POSIX file lock across the coordinator's
 entire protected operation and durably records host ID, boot time, PID and process
-birth identity. Set a stable, unique `SIFH_HOST_ID` on the controlling host. Pi,
+birth identity. Set a stable, unique `SMELT_HOST_ID` on the controlling host. Pi,
 Docker RPC and proposal-check clients register launch intent before spawning and
 bind actual child identities afterward. Unknown creation stays unresolved.
 Managed sessions reject runner calls outside their active ownership scope.
@@ -94,10 +94,10 @@ and client/config conventions continue to apply.
 Run the real offline cancellation/recovery check against a new evidence directory:
 
 ```sh
-PYTHONPATH=. python -m scripts.check_execution_stop /tmp/sifh-stop-evidence
+PYTHONPATH=. python -m scripts.check_execution_stop /tmp/smelt-stop-evidence
 ```
 
-It requires the built `sifh_agent` image and development dependencies for ASGI
+It requires the built `smelt_agent` image and development dependencies for ASGI
 requests. It performs real Docker RPC, cancels the protected execution, proves
 child removal, rejects unauthenticated recovery, and tests an unreachable daemon
 without releasing admission. Environment-only ephemeral credentials then authorize

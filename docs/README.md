@@ -1,4 +1,4 @@
-# SIFH documentation map
+# SMELT documentation map
 
 [PROJECT.md](../PROJECT.md) is the progress ledger. A written acceptance contract
 specifies future behavior; it does not establish implementation or live verification.

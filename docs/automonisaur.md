@@ -1,6 +1,6 @@
 # Automonisaur reuse and code conventions
 
-SIFH uses [automonisaur](https://github.com/TheShellLand/automonisaur) as its first
+SMELT uses [automonisaur](https://github.com/TheShellLand/automonisaur) as its first
 source of reusable integrations and as the reference for object-oriented code.
 The runtime requirement follows upstream's default branch. The revision inspected
 and tested for this refactor was `1a300fd962f0dd9a81ac04f2f02b530e6cdc10bb`;
@@ -18,7 +18,7 @@ while reusing the existing config/environment convention.
 | Environment settings | `automon.helpers.osWrapper.environ` | Import directly in config classes |
 | Pi CLI settings | The environment helper coerces booleans and trims quotes | Use `os.getenv` inside `PiAgentConfig` to preserve literal CLI values and reject invalid settings |
 | Config/client separation | Integration `config.py` and `client.py` classes | Apply to SQLite, Git, Docker, and application setup |
-| SQLite transactions and migrations | No SQLite client in the inspected revision | `DatabaseClient` retains SIFH's transaction and migration rules |
+| SQLite transactions and migrations | No SQLite client in the inspected revision | `DatabaseClient` retains SMELT's transaction and migration rules |
 | Docker lifecycle | No Docker client; `subprocessWrapper.Run` has no communicate timeout | `DockerClient` retains argv execution, timeout cleanup, and status tracking |
 | Docker bidirectional RPC | Re-inspected installed `subprocessWrapper/run.py`; blocking `communicate()` has no deadlines or streaming exchange | `DockerRpcClient` reuses `PiClient` settlement/result validation and config conventions, with bounded asyncio Docker pipes and durable vault blockers |
 | Git proposals and recovery evidence | No Git client in the inspected revision | `GitClient` retains validation, rollback, and recovery checks |
@@ -39,7 +39,7 @@ while reusing the existing config/environment convention.
 | Strategy activation and restoration | Installed integrations have no SQLite transaction/snapshot client; the JSON helper loses exact types | Reuse `DatabaseClient`, `StrategyProposal`, and `EvaluationEvidenceClient`; retain exact verified evidence and snapshots transactionally in `StrategySnapshotClient` |
 | Legacy configuration validation | The same helper serializes strings without validating stored objects | Hotloader validates JSON objects and records rejected update IDs through `Vault` before advancing |
 | Pi event persistence | The JSON helper loses nested types; no pi adapter exists | Reuse `SignalPulse` and `Vault.record` through `PiEventRecorder` |
-| Structured pi results | The same JSON helper offers serialization, not typed validation | Reuse SIFH's `ExecutionOutcome` with a strict JSON parser and proposal checks |
+| Structured pi results | The same JSON helper offers serialization, not typed validation | Reuse SMELT's `ExecutionOutcome` with a strict JSON parser and proposal checks |
 | Coordinator prompt context | `Json.dumps_dict` stringifies nested values | `PiRunner` uses standard JSON to preserve issue and strategy types and reuses `PiClient.run_structured` |
 | Audit timestamps | `Dates` returns local datetime/date values | Retain Unix timestamps |
 | Event receipt intervals | `Dates` has no monotonic interval helper | Use standard-library `monotonic` in `PiEventRecorder` |
@@ -67,7 +67,7 @@ from core.config import DatabaseConfig, DockerConfig
 from core.database import DatabaseClient
 from core.orchestrator_manager import DockerClient
 
-database = DatabaseClient(config=DatabaseConfig(database_path="/tmp/sifh-example.db"))
+database = DatabaseClient(config=DatabaseConfig(database_path="/tmp/smelt-example.db"))
 database.initialize()
 docker = DockerClient(config=DockerConfig(timeout=120, cleanup_timeout=10))
 ```
@@ -76,7 +76,7 @@ Tokens, keys, secrets, and passwords must be read from environment variables
 inside the relevant config class. Do not put secrets in source defaults, example
 files, repr output, or logs. Use `os.getenv` for exact credential strings:
 automonisaur's `environ` helper strips quotes/whitespace and converts boolean
-strings, which is useful for settings but can alter a credential. Current SIFH
+strings, which is useful for settings but can alter a credential. Current SMELT
 clients connect to local Git/SQLite or inherit Docker's environment; there is no
 model API credential consumer yet.
 
@@ -84,19 +84,19 @@ model API credential consumer yet.
 
 The existing automonisaur integrations have no FastAPI operator admission,
 host-owned goal registry or immutable goal-policy linkage. Goal admission reuses
-SIFH's bounded runners, transactional issue creation and policy digest helpers.
+SMELT's bounded runners, transactional issue creation and policy digest helpers.
 Its SeleniumBrowser integration also includes cookie persistence and shared
 performance logging; the operator verification uses a private Selenium client
 with no persistent credential state and explicit bounded waits.
 
 The inspected automonisaur tree contains no SQLite, Git or backup helper. Backup
-exclusion extends SIFH's DatabaseClient boundary with shared connection/exclusive
+exclusion extends SMELT's DatabaseClient boundary with shared connection/exclusive
 capture locks, and reuses its repository and execution fences. SQLite's backup
 API captures journals safely; GitPython retains explicit referenced objects.
 
 Automonisaur's `OllamaClient.chat_forever` is an interactive input loop with
 pickled chat state. It has no host-owned goal requirements, bounded iteration,
-isolated verification or commit linkage. SourceGoalRunner reuses SIFH's existing
+isolated verification or commit linkage. SourceGoalRunner reuses SMELT's existing
 bounded text-goal loop, durable store and exact proposal verifier instead.
 
 No statistics or monotonic clock correlation helper exists in the inspected
@@ -104,26 +104,26 @@ automonisaur helpers. Event latency analysis uses integer nanosecond observation
 and the standard library, with explicit clock bounds and percentile conventions.
 
 The inspected automonisaur OllamaClient calls Ollama directly and does not expose
-pi's RPC protocol or container provider-file provisioning. SIFH retains pi and
+pi's RPC protocol or container provider-file provisioning. SMELT retains pi and
 adds a minimal custom-provider config containing only a base URL, text model
 limits and an environment-variable reference. It copies no host auth/config tree.
 
 No scheduler or locking integration exists in the inspected automonisaur tree.
-The scheduler reuses SIFH's transaction-owned claims and execution fence client;
+The scheduler reuses SMELT's transaction-owned claims and execution fence client;
 it does not introduce a second queue or infer termination from heartbeats.
 
 Execution ownership inspected `automon.integrations.psutilWrapper`: its only
 implementation samples CPU usage. It provides no process birth, boot identity,
-launch fencing or Docker recovery proof. SIFH uses psutil directly for those
+launch fencing or Docker recovery proof. SMELT uses psutil directly for those
 identities, POSIX file locks for the per-attempt fence, and bounded Docker
 inspection in client classes. No process environment is captured.
 
 Install with `python -m pip install -r requirements-dev.txt` using the configured
 interpreter. Runtime installations use `requirements.txt`; Git is needed to fetch
 the upstream source. The normal upstream package installs many integration
-dependencies, even when SIFH only imports a helper. Its package initialization
+dependencies, even when SMELT only imports a helper. Its package initialization
 also configures Python logging. These are upstream behaviors, not a claim that
-SIFH uses every integration. The Docker build installs the same dependency.
+SMELT uses every integration. The Docker build installs the same dependency.
 
 ## Verification
 

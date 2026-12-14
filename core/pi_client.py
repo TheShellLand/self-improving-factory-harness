@@ -116,7 +116,7 @@ class PiClient:
             stderr_task = None
             handle = CURRENT_EXECUTION.get()
             child_id = handle.prepare("process") if handle else None
-            with tempfile.TemporaryDirectory(prefix="sifh-pi-") as directory:
+            with tempfile.TemporaryDirectory(prefix="smelt-pi-") as directory:
                 try:
                     async with asyncio.timeout(self.config.timeout):
                         process = await asyncio.create_subprocess_exec(

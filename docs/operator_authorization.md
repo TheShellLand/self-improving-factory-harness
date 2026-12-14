@@ -62,7 +62,7 @@ verified scope are documented below; stopped-worker/browser recovery remains sep
 
 ## Selected identity mechanism
 
-`OperatorAuthConfig` reads `SIFH_OPERATOR_CREDENTIALS` from the environment as a
+`OperatorAuthConfig` reads `SMELT_OPERATOR_CREDENTIALS` from the environment as a
 JSON array. Every object has these fields:
 
 | Field | Meaning |
@@ -97,10 +97,10 @@ Credentials do not create a cookie or server login session. Browser clients must
 send Authorization headers; cookie-only and proxy-user assertions do not authorize.
 Duplicate Authorization headers are refused. Tokens never enter URLs or audit data.
 
-TLS is configured through `SIFH_TLS_CERT_FILE` and `SIFH_TLS_KEY_FILE`; both are
+TLS is configured through `SMELT_TLS_CERT_FILE` and `SMELT_TLS_KEY_FILE`; both are
 required together. Forwarded proxy headers and request access logs are disabled
-by the supplied server. `SIFH_OPERATOR_ALLOW_HTTP=true` is only for an explicitly
-local HTTP boundary; the default requires HTTPS. `SIFH_OPERATOR_ORIGINS` is a JSON
+by the supplied server. `SMELT_OPERATOR_ALLOW_HTTP=true` is only for an explicitly
+local HTTP boundary; the default requires HTTPS. `SMELT_OPERATOR_ORIGINS` is a JSON
 list of additional permitted origins; absent that list, browser requests must be
 same-origin. This does not enable cross-origin CORS access. Bearer-only requests
 have no ambient cookie authority, and cross-origin mutation attempts are refused.

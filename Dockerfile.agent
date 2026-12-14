@@ -2,7 +2,7 @@ FROM node:24-bookworm-slim
 RUN npm install --global @earendil-works/pi-coding-agent@1.4.0 \
     && npm cache clean --force
 RUN mkdir -p /workspace /home/node/.pi/agent && chown -R node:node /workspace /home/node/.pi
-COPY scripts/pi_source_timing.mjs /opt/sifh/pi_source_timing.mjs
+COPY scripts/pi_source_timing.mjs /opt/smelt/pi_source_timing.mjs
 USER node
 WORKDIR /workspace
 ENTRYPOINT ["pi"]

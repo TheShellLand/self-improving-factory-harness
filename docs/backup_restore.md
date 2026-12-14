@@ -79,27 +79,27 @@ and artifact identities before marking Phase 14 backup/restore tasks complete.
 ## Host administration commands
 
 Use the configured Python environment and initialized schema v2. Set
-`SIFH_HOST_ID` to the same stable host identity used by execution supervision.
-Set `SIFH_DB_PATH`, a new `SIFH_BACKUP_PATH`, the full deployed
-`SIFH_APPLICATION_REVISION`, and your host operator identifier `SIFH_OPERATOR_ID`.
+`SMELT_HOST_ID` to the same stable host identity used by execution supervision.
+Set `SMELT_DB_PATH`, a new `SMELT_BACKUP_PATH`, the full deployed
+`SMELT_APPLICATION_REVISION`, and your host operator identifier `SMELT_OPERATOR_ID`.
 These commands run at the trusted host administration boundary; they are not
 anonymous API operations. Artifact directories are private, and credentials or
 provider configuration directories are not collected.
 
 ```sh
-PYTHONPATH=. python -m scripts.backup_vault capture "$SIFH_DB_PATH" "$SIFH_BACKUP_PATH" \
-  --application-revision "$SIFH_APPLICATION_REVISION" \
-  --actor "$SIFH_OPERATOR_ID" --reason "Operator-requested capture"
-PYTHONPATH=. python -m scripts.backup_vault restore "$SIFH_BACKUP_PATH" "$SIFH_RESTORE_PATH" \
-  --actor "$SIFH_OPERATOR_ID" --reason "Validate isolated restore"
+PYTHONPATH=. python -m scripts.backup_vault capture "$SMELT_DB_PATH" "$SMELT_BACKUP_PATH" \
+  --application-revision "$SMELT_APPLICATION_REVISION" \
+  --actor "$SMELT_OPERATOR_ID" --reason "Operator-requested capture"
+PYTHONPATH=. python -m scripts.backup_vault restore "$SMELT_BACKUP_PATH" "$SMELT_RESTORE_PATH" \
+  --actor "$SMELT_OPERATOR_ID" --reason "Validate isolated restore"
 ```
 
-Set `SIFH_RESTORE_PATH` to a new directory before restore. Neither command
+Set `SMELT_RESTORE_PATH` to a new directory before restore. Neither command
 overwrites an existing destination. Capture takes repository locks, then exclusive
 database exclusion, then per-session launch locks. Every managed database client
 holds a shared access lock for its connection lifetime; new claims and API,
 reflection, promotion and recovery writes cannot enter during capture. The lock
-wait is bounded by `SIFH_DATABASE_LOCK_TIMEOUT`, default 10 seconds. Do not delete
+wait is bounded by `SMELT_DATABASE_LOCK_TIMEOUT`, default 10 seconds. Do not delete
 live lock files. Capture is synchronous and must not yield while holding exclusion.
 
 The read-only stop assessment requires that database exclusion and preserves
@@ -116,7 +116,7 @@ historical applied contents and cross-checks required IDs against SQLite evidenc
 Git SHA-1 commits and schema v2 are the currently supported formats.
 
 Completed sets are published by directory rename after verification. Failed
-captures remain private `.sifh-incomplete-*` directories with `FAILURE.json` and
+captures remain private `.smelt-incomplete-*` directories with `FAILURE.json` and
 cannot be restored as complete backups. Artifact and total byte budgets and
 per-step timeouts live in `BackupConfig`. Restore rechecks exact copied artifact
 bytes, validates the database read-only, then appends only the explicitly audited

@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 # Run a bounded protocol check inside an isolated container without inference.
-docker run --rm --network none -i --entrypoint node "${SIFH_AGENT_IMAGE:-sifh_agent}" --input-type=module <<'JS'
+docker run --rm --network none -i --entrypoint node "${SMELT_AGENT_IMAGE:-smelt_agent}" --input-type=module <<'JS'
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 
@@ -29,7 +29,7 @@ lines.on('line', line => {
   if (failed || matched) return;
   try {
     const response = JSON.parse(line);
-    if (response.type !== 'response' || response.id !== 'sifh-smoke' ||
+    if (response.type !== 'response' || response.id !== 'smelt-smoke' ||
         response.command !== 'get_state' || response.success !== true ||
         !response.data || typeof response.data !== 'object' || Array.isArray(response.data)) {
       finish('Unexpected RPC response');
@@ -49,5 +49,5 @@ child.on('close', () => {
   process.exitCode = matched && !failed ? 0 : 1;
 });
 child.stdin.on('error', () => finish('RPC input closed unexpectedly'));
-child.stdin.write(JSON.stringify({ id: 'sifh-smoke', type: 'get_state' }) + '\n');
+child.stdin.write(JSON.stringify({ id: 'smelt-smoke', type: 'get_state' }) + '\n');
 JS

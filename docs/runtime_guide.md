@@ -8,11 +8,11 @@ your configured interpreter's `-m pip install -r requirements.txt`; use
 `requirements-dev.txt` for tests. Activate a virtual environment first. Agents
 using PyCharm must follow the python-tools skill to select its configured SDK.
 
-`SIFH_DB_PATH` selects the SQLite database; the default is the project-root
+`SMELT_DB_PATH` selects the SQLite database; the default is the project-root
 `history_vault.db`. The application does not automatically load `.env` files.
-Configuration classes read defaults at construction. `SIFH_API_HOST` and
-`SIFH_API_PORT` configure the server; `SIFH_TASK_TIMEOUT`, `SIFH_CLEANUP_TIMEOUT`,
-and `SIFH_POLL_INTERVAL` configure execution, cleanup, and configuration polling
+Configuration classes read defaults at construction. `SMELT_API_HOST` and
+`SMELT_API_PORT` configure the server; `SMELT_TASK_TIMEOUT`, `SMELT_CLEANUP_TIMEOUT`,
+and `SMELT_POLL_INTERVAL` configure execution, cleanup, and configuration polling
 in seconds. See `.env-example` and [reuse conventions](automonisaur.md).
 `python -m scripts.init_vault` creates missing tables without resetting records.
 Initialization upgrades the original issue-status constraint and adds audit/link
@@ -26,17 +26,17 @@ settings, replacement procedures, and startup configuration.
 
 With Docker Engine 26+ running:
 
-1. Run `bash build.sh` to build `sifh_runtime`.
+1. Run `bash build.sh` to build `smelt_factory`.
 2. Run `bash run.sh` for an idle development container, or `bash test.sh` for an
    interactive verification shell. Both mount this checkout at `/app` and set
-   `SIFH_VIEWPORT=1920x1080`. The image sets `PYTHONPATH=/app`.
+   `SMELT_VIEWPORT=1920x1080`. The image sets `PYTHONPATH=/app`.
 3. Stop an idle container using `docker rm -f <container-name>` when done.
 
 For the API with persistent storage:
 
 ```sh
-docker run --rm -p 8000:8000 -e SIFH_DB_PATH=/data/history_vault.db \
-  -v sifh-data:/data sifh_runtime
+docker run --rm -p 8000:8000 -e SMELT_DB_PATH=/data/history_vault.db \
+  -v smelt-data:/data smelt_factory
 ```
 
 The image includes Python, Git, Bash, and the application dependencies. Its
@@ -52,7 +52,7 @@ recovery uses durable identities and a launch fence; see the respective guides.
 ### Agent image
 
 Build the separate text-only agent image with `bash scripts/build_agent.sh`.
-`SIFH_AGENT_IMAGE` overrides its default tag, `sifh_agent`. It contains Node 24
+`SMELT_AGENT_IMAGE` overrides its default tag, `smelt_agent`. It contains Node 24
 and pi 1.4.0, runs as the unprivileged `node` user in `/workspace`, and defaults
 to RPC mode with tools, extensions, skills, templates, themes, and session
 persistence disabled. It contains no parent checkout or provider credentials.
@@ -60,7 +60,7 @@ persistence disabled. It contains no parent checkout or provider credentials.
 Check the installed version without network access:
 
 ```sh
-docker run --rm --network none sifh_agent --version
+docker run --rm --network none smelt_agent --version
 bash scripts/check_agent_rpc.sh
 ```
 
@@ -68,7 +68,7 @@ The RPC helper sends `get_state`, checks the matching successful response, and
 terminates the child. It enforces a 15-second child deadline and a 1 MiB output
 budget, runs with networking disabled, and returns nonzero on protocol failure.
 The container is removed on exit. Docker image startup/pull time is outside the
-child deadline. `SIFH_AGENT_IMAGE` selects the image for both helpers.
+child deadline. `SMELT_AGENT_IMAGE` selects the image for both helpers.
 
 These checks do not establish model execution. Check the host Docker RPC transport
 and its timeout/cancellation cleanup with
@@ -122,7 +122,7 @@ work. The recovery service requires a host verifier that confirms both the paren
 task and child execution have stopped. Mutating recovery routes additionally
 require configured operator credentials; they are disabled in the default
 API until the host supplies its recovery adapter. For supervised execution, use
-`ExecutionSupervisor` with a stable `SIFH_HOST_ID`, pass it to `Coordinator`,
+`ExecutionSupervisor` with a stable `SMELT_HOST_ID`, pass it to `Coordinator`,
 and construct `RecoveryService` with `ExecutionStopClient(supervisor)`.
 See [execution-stop verification](execution_stop.md) for identity and fence rules.
 No automatic recovery daemon is implemented. The authenticated recovery UI is

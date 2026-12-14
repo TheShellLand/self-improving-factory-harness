@@ -1,4 +1,4 @@
--- Database Schema Initialization for SIFH History Vault
+-- Database Schema Initialization for SMELT History Vault
 
 PRAGMA foreign_keys = ON;
 

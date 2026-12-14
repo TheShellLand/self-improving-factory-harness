@@ -67,11 +67,11 @@ these checks do not establish a transaction across running processes, Git, and
 SQLite. Backup/restore and a production recovery UI are still pending.
 
 Managed repository operations use a shared POSIX lock in the common Git directory,
-with repository-before-database lock ordering. `SIFH_GIT_LOCK_TIMEOUT` defaults to
+with repository-before-database lock ordering. `SMELT_GIT_LOCK_TIMEOUT` defaults to
 10 seconds and must be finite and positive; `GitConfig(lock_timeout=...)` overrides
 it. Busy locks fail without changing source or resolving proposals. Keep this
 service-owned directory inaccessible to unrelated writers, and never delete or
-replace its `sifh-write.lock` file while services are active. Administrator shell
+replace its `smelt-write.lock` file while services are active. Administrator shell
 commands must use `gatekeeper.exclusive()` or stop the services first. This lock
 coordinates managed writers; it is not a filesystem security boundary.
 

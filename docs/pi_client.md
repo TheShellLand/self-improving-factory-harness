@@ -21,14 +21,14 @@ with installed `@earendil-works/pi-coding-agent` 1.4.0. Versions without
 `agent_settled` are not supported and will hit the deadline rather than report
 premature success.
 
-`PiAgentConfig` reads `SIFH_PI_EXECUTABLE` (default `pi`), `SIFH_MODEL`,
-`SIFH_PROVIDER`, and `SIFH_TIMEOUT` (default 120 seconds). Model/provider options
+`PiAgentConfig` reads `SMELT_PI_EXECUTABLE` (default `pi`), `SMELT_MODEL`,
+`SMELT_PROVIDER`, and `SMELT_TIMEOUT` (default 120 seconds). Model/provider options
 are passed as actual CLI flags. Provider credentials are inherited unchanged
 from the environment; no invented `PI_MODEL` or `PI_PROVIDER` variables are used.
 Pi may also use its own configured authentication. This client does not manage
 pi's stored credentials.
 
-`SIFH_PI_CLEANUP_TIMEOUT` defaults to 5 seconds and `SIFH_PI_MAX_RECORD_BYTES`
+`SMELT_PI_CLEANUP_TIMEOUT` defaults to 5 seconds and `SMELT_PI_MAX_RECORD_BYTES`
 defaults to 1048576 bytes per stdout record. Explicit constructor options override
 environment settings. Timeouts must be finite and positive; the record limit must
 be a positive integer. Executable, model, and provider values must be nonblank
@@ -46,7 +46,7 @@ drained without retention, and deadlines or cancellation trigger process cleanup
 Shutdown closes stdin, then kills the direct child if it exceeds the cleanup
 timeout. Container/process-tree termination belongs to Phase 9.
 
-`SIFH_PI_MAX_EVENTS` (default 10000; positive integer) limits session events
+`SMELT_PI_MAX_EVENTS` (default 10000; positive integer) limits session events
 per operation. `PiAgentConfig(max_events=...)` overrides the environment value.
 The first excess event aborts the operation before its callback is invoked and
 triggers normal process cleanup. Earlier observations remain stored. The limit
@@ -65,7 +65,7 @@ This asks for 17 + 25, retains a separate `vault.db` and `evidence.json`, and
 requires a completed session with summary `42` and a settlement event. Existing
 directories are rejected. Reflection is explicitly a no-op provider and code
 promotion is not configured. Failures retain evidence and return a nonzero exit.
-Use `SIFH_PROVIDER` and `SIFH_MODEL` to select a reachable configured provider.
+Use `SMELT_PROVIDER` and `SMELT_MODEL` to select a reachable configured provider.
 
 Example inside an async application:
 

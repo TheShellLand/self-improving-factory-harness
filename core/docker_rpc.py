@@ -6,6 +6,7 @@ import re
 import io
 import tarfile
 import time
+from pathlib import Path
 from uuid import uuid4
 
 from automon.helpers.osWrapper import environ
@@ -36,9 +37,10 @@ class DockerRpcRunner:
 
 
 class DockerRpcConfig(PiAgentConfig):
-    def __init__(self, *, image=None, network=None, credential_names=(), allow_shell=None,
+    def __init__(self, *, image=None, network=None, credential_names=None, allow_shell=None,
                  allow_apt=None,
-                 max_output_bytes=16777216, provider_config=None, measure_latency=False, **kwargs):
+                 max_output_bytes=16777216, provider_config=None, models_path=None,
+                 measure_latency=False, **kwargs):
         super().__init__(**kwargs)
         self.image = image if image is not None else os.getenv("SMELT_AGENT_IMAGE", "smelt_agent")
         if not isinstance(self.image, str) or not self.image.strip() or self.image.startswith("-") or "\0" in self.image:
@@ -55,6 +57,9 @@ class DockerRpcConfig(PiAgentConfig):
         self.allow_shell = self.allow_shell or self.allow_apt
         if type(max_output_bytes) is not int or max_output_bytes < 1:
             raise ValueError("max_output_bytes must be positive")
+        if credential_names is None:
+            names = os.getenv("SMELT_AGENT_CREDENTIAL_NAMES", "")
+            credential_names = tuple(name.strip() for name in names.split(",")) if names else ()
         if not isinstance(credential_names, (list, tuple)) or any(
             not isinstance(name, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name)
             for name in credential_names):
@@ -63,6 +68,24 @@ class DockerRpcConfig(PiAgentConfig):
         self.credential_names = tuple(credential_names)
         self.max_output_bytes = max_output_bytes
         self.provider_config = provider_config
+        models_path = models_path if models_path is not None else self._text(
+            None, "SMELT_PI_MODELS_PATH")
+        self.models_json = None
+        if models_path is not None:
+            if provider_config is not None:
+                raise ValueError("Choose a models.json file or generated provider settings")
+            limit = 1024 * 1024
+            try:
+                with Path(models_path).open("rb") as source:
+                    data = source.read(limit + 1)
+                if len(data) > limit:
+                    raise ValueError
+                models = json.loads(data)
+                if not isinstance(models, dict) or not isinstance(models.get("providers"), dict):
+                    raise ValueError
+            except (OSError, TypeError, ValueError):
+                raise ValueError("Expected a readable pi models.json with a providers object, up to 1 MiB") from None
+            self.models_json = data
         if type(measure_latency) is not bool:
             raise ValueError("Latency measurement must be explicitly enabled or disabled")
         self.measure_latency = measure_latency
@@ -150,11 +173,13 @@ class DockerRpcClient(PiClient):
 
     async def _install_provider(self, name):
         provider = self.config.provider_config
-        if provider is None:
+        data = self.config.models_json
+        if provider is not None:
+            data = provider.encoded()
+            if len(data) > 8192:
+                raise ValueError("Provider definition exceeds the host budget")
+        if data is None:
             return
-        data = provider.encoded()
-        if len(data) > 8192:
-            raise ValueError("Provider definition exceeds the host budget")
         buffer = io.BytesIO()
         with tarfile.open(fileobj=buffer, mode="w") as archive:
             entry = tarfile.TarInfo("models.json")

@@ -148,7 +148,25 @@ This performs real offline RPC, then exercises timeout and cancellation by
 deliberately stalling the host after successful RPC, and verifies STOPPED for each
 child. It saves a separate vault and evidence export. It never invokes a model.
 
-For a custom OpenAI-compatible endpoint, use `DockerProviderConfig` and pass it
+To use an existing pi `models.json` with Docker workers, set the following on
+the process running `DockerRpcRunner`, using your provider and model IDs:
+
+```sh
+export SMELT_PI_MODELS_PATH="$HOME/.pi/agent/models.json"
+export SMELT_PROVIDER=my-provider
+export SMELT_MODEL=my-model
+export SMELT_AGENT_CREDENTIAL_NAMES=MODEL_API_KEY
+export SMELT_AGENT_NETWORK=bridge
+```
+
+Export the referenced credential separately. For multiple credentials, supply a
+comma-separated list of names. The worker receives only the selected file and
+credential variables. Pi reads the original provider and model settings from
+that file. If the orchestrator runs in a container, the file path must be
+readable inside that container. These settings apply to the Docker RPC
+orchestrator. The API and web console do not launch workers by themselves.
+
+For a generated OpenAI-compatible definition, use `DockerProviderConfig` and pass it
 as `provider_config` to `DockerRpcConfig` with the matching provider/model.
 It requires a base URL without embedded credentials and an environment credential
 name. Config classes retrieve the exact environment value; only the name is

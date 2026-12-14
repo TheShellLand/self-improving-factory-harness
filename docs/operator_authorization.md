@@ -105,7 +105,7 @@ list of additional permitted origins; absent that list, browser requests must be
 same-origin. This does not enable cross-origin CORS access. Bearer-only requests
 have no ambient cookie authority, and cross-origin mutation attempts are refused.
 
-`/healthz`, `/docs`, and `/openapi.json` are public availability/schema endpoints;
+`/health`, `/docs`, and `/openapi.json` are public availability/schema endpoints;
 they expose no audit content. All `/api` data routes require permissions.
 `/api/me` requires `audit.read` and returns identity, permissions and expiry, never
 credentials. Missing/invalid/expired/revoked credentials return 401, missing

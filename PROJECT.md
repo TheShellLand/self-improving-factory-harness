@@ -670,7 +670,7 @@ and restore administration CLI also passed independently using
   `core.database_fence`. Restoring the 11 modules needed by the surviving code
   and tests resolved the missing imports. On 2026-12-14, all 124 current tests
   and the temporary-vault write check passed in a fresh Python 3.13 environment.
-  The API returned HTTP 200 at `/`, `/docs`, and `/healthz` on localhost.
+  The API returned HTTP 200 at `/`, `/docs`, and the health endpoint on localhost.
   The checkout's existing `.venv` points to an unavailable interpreter and
   needs to be recreated for local use.
 

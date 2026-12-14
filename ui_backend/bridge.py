@@ -301,7 +301,7 @@ class ApiApplication:
         site = Path(__file__).resolve().parents[1] / "ui_frontend" / "site"
         self.app.mount("/assets", StaticFiles(directory=site), name="operator-assets")
         self.app.add_api_route("/", lambda: FileResponse(site / "index.html"), methods=["GET"], include_in_schema=False)
-        self.app.add_api_route("/healthz", lambda: {"status": "ok"}, methods=["GET"])
+        self.app.add_api_route("/health", lambda: {"status": "ok"}, methods=["GET"])
         self.app.add_api_route("/api/me", self.identity, methods=["GET"])
         self.app.add_api_route("/api/audit-trail", self.get_audit_trail, methods=["GET"])
         self.app.add_api_route("/api/report-bug", self.report_bug, methods=["POST"])

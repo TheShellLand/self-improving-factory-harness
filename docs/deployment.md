@@ -93,7 +93,7 @@ Check startup and API access:
 
 ```sh
 docker logs --tail 100 smelt-api
-curl --fail --cacert /path/to/certificate.pem https://localhost:8000/healthz
+curl --fail --cacert /path/to/certificate.pem https://localhost:8000/health
 curl --fail --cacert /path/to/certificate.pem https://localhost:8000/openapi.json
 ```
 

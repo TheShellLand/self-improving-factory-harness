@@ -34,6 +34,14 @@ when a direct script helper is provided; use it directly as specified without de
 otherwise by the user post-discovery. Prioritize automated skill workflows over raw manual shell executions where
 applicable to ensure consistency with target credentials and metadata requirements.
 
+## Shell Script Invocation
+
+Invoke repository shell scripts with `bash <script>` in terminal commands,
+documentation, and automation. Use paths relative to the repository root in
+examples, such as `bash build.sh`, `bash run.sh`, `bash logs.sh --follow`, and
+`bash scripts/build_agent.sh`. Avoid direct invocation with `./` and preserve
+the existing executable permissions.
+
 ## Runtime Execution & Documentation [Link]
 
 Agents tasked with analyzing, verifying, or launching system components must refer to `docs/runtime_guide.md` relative

@@ -4,6 +4,7 @@
   const state = { me: null, data: null, detail: null, selected: null, busy: false,
     refreshing: false, older: [], historyMode: false, eventSnapshot: null, nextBefore: null, reviewKey: null, strategyKey: null, policyKey: null };
   let token = '';
+  let tokenRequired = false;
   const node = (tag, text, className) => {
     const item = document.createElement(tag);
     if (text !== undefined && text !== null) item.textContent = String(text);
@@ -31,7 +32,7 @@
     $('identity').textContent = 'Disconnected';
     $('connection-dot').classList.remove('connected');
     $('console').classList.add('hidden');
-    $('login').classList.remove('hidden');
+    $('login-form').classList.toggle('hidden', !tokenRequired);
     $('disconnect').classList.add('hidden');
     for (const id of ['task-list', 'messages', 'sessions', 'reviews', 'events', 'goal-state', 'strategies', 'proposal-recovery']) $(id).replaceChildren();
   }
@@ -284,7 +285,7 @@
       state.me = await api('/api/me');
       $('identity').textContent = state.me.actor + (state.me.permissions.includes('issue.submit') ? '' : ' · read only');
       $('connection-dot').classList.add('connected');
-      $('login').classList.add('hidden'); $('console').classList.remove('hidden');
+      $('login-form').classList.add('hidden'); $('console').classList.remove('hidden');
       $('disconnect').classList.toggle('hidden', !token);
       notice(''); await refresh();
     } catch (error) { disconnect(); notice(error.message, true); }
@@ -337,7 +338,9 @@
   });
   $('latest-events').addEventListener('click', () => { state.historyMode = false; state.eventSnapshot = null; state.older = []; renderEvents(); });
   api('/api/access').then((access) => {
-    if (!access.token_required) return connect();
-  }).catch((error) => notice(error.message, true));
+    tokenRequired = access.token_required;
+    if (!tokenRequired) return connect();
+    disconnect();
+  }).catch((error) => { disconnect(); notice(error.message, true); });
   setInterval(refresh, 1500);
 })();

@@ -10,14 +10,14 @@
 <body>
   <header class="masthead">
     <div class="brand"><span class="brand-mark" aria-hidden="true">S</span><div><p class="eyebrow">SMELT</p><h1>Factory console</h1></div></div>
-    <div class="connection"><span id="connection-dot" class="dot"></span><span id="identity">Disconnected</span><button id="disconnect" class="quiet hidden">Disconnect</button></div>
+    <div class="connection"><span id="connection-dot" class="dot"></span><span id="identity">Connecting…</span><button id="disconnect" class="quiet hidden">Disconnect</button></div>
   </header>
   <main>
     <div id="notice" role="status" aria-live="polite" class="notice hidden"></div>
-    <section id="login" class="panel login-panel">
-      <div><p class="eyebrow">OPERATOR ACCESS</p><h2>Connect to your factory</h2><p>Use your operator token. It stays in this tab’s memory and is cleared when you disconnect.</p></div>
-      <form id="login-form"><label for="operator-token">Operator token</label><div class="inline"><input id="operator-token" type="password" autocomplete="off" spellcheck="false" required><button id="connect" type="submit">Connect</button></div></form>
-    </section>
+    <form id="login-form" class="inline hidden">
+      <input id="operator-token" type="password" aria-label="Operator token" placeholder="Operator token" autocomplete="off" spellcheck="false" required>
+      <button id="connect" type="submit">Connect</button>
+    </form>
     <div id="console" class="hidden">
       <section class="status-grid" aria-label="Factory status">
         <article class="panel metric"><p class="eyebrow">PROCESSING</p><div id="mode" class="metric-value">—</div><p id="worker-status">Waiting for connection</p></article>

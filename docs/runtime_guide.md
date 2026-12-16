@@ -26,13 +26,15 @@ settings, replacement procedures, and startup configuration.
 
 With Docker Engine 26+ running:
 
-1. Run `bash build.sh` to build `smelt_factory`.
-2. Run `bash run.sh` for an idle development container, or `bash test.sh` for an
-   interactive verification shell. Both mount this checkout at `/app` and set
-   `SMELT_VIEWPORT=1920x1080`. The image sets `PYTHONPATH=/app`.
-3. Stop an idle container using `docker rm -f <container-name>` when done.
+1. Run `bash build.sh` to build `smelt_factory` and `smelt_agent`.
+2. Export `SMELT_PROVIDER`, `SMELT_MODEL`, and the
+   [Docker worker provider settings](docker_rpc.md#current-implementation).
+3. Run `bash run.sh` and open the console at `http://localhost:8000`. Click
+   **Resume** to enable the scheduler. The factory launches agents on demand.
 
-For the API with persistent storage:
+You can also run `bash test.sh` for an interactive verification shell.
+
+For the API alone with persistent storage:
 
 ```sh
 docker run --rm -p 8000:8000 -e SMELT_DB_PATH=/data/history_vault.db \
@@ -51,9 +53,13 @@ recovery uses durable identities and a launch fence; see the respective guides.
 
 ### Agent image
 
-Build the separate text-only agent image with `bash scripts/build_agent.sh`.
-`SMELT_AGENT_IMAGE` overrides its default tag, `smelt_agent`. It contains Node 24
-and pi 1.4.0, runs as the unprivileged `node` user in `/workspace`, and defaults
+Build the agent image with `bash scripts/build_agent.sh`. The helper bypasses
+Docker's build cache so the Dockerfile installs pi's current npm `latest` release
+on every build. It applies the image tag after the offline RPC smoke test passes.
+Pass `--no-cache` when building `Dockerfile.agent` directly with Docker.
+
+`SMELT_AGENT_IMAGE` overrides the default tag, `smelt_agent`. The image contains
+Node 24 and pi, runs as the unprivileged `node` user in `/workspace`, and defaults
 to RPC mode with tools, extensions, skills, templates, themes, and session
 persistence disabled. It contains no parent checkout or provider credentials.
 
@@ -75,8 +81,7 @@ and its timeout/cancellation cleanup with
 `PYTHONPATH=. python -m scripts.check_docker_rpc /path/to/new-evidence --lifecycle`.
 This retains an isolated vault and JSON evidence and requires verified STOPPED
 outcomes. See the Docker RPC guide for credential forwarding and output limits.
-The existing `run.sh` and `test.sh` helpers target
-the API/development image, not this agent image.
+The factory launches the agent image for each admitted task.
 
 Using the configured Python interpreter:
 

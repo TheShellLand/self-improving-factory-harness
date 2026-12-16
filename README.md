@@ -40,14 +40,14 @@ curl -X POST http://localhost:8000/api/report-bug \
 
 ```sh
 bash build.sh
-docker run --rm -p 8000:8000 -e SMELT_DB_PATH=/data/history_vault.db \
-  -v smelt-data:/data smelt_factory
+bash run.sh
 ```
 
-`bash run.sh` starts an idle development container with the checkout mounted.
-`bash test.sh` opens an interactive shell with the same mount. Both helpers work
-from any directory, including checkout paths containing spaces. Set `SMELT_IMAGE`
-to override their image tag. See [the runtime guide](docs/runtime_guide.md).
+`build.sh` builds the factory and agent images. `run.sh` starts the local console
+on port 8000 and the supervised task scheduler when a provider and model are
+configured. Open the console and click **Resume** to enable task admission.
+`bash test.sh` opens an interactive development shell. See the
+[runtime guide](docs/runtime_guide.md) for model configuration.
 
 Project settings use the `SMELT_` prefix. When upgrading, rename your exported
 settings and preserve their values, especially the database path. Reuse your

@@ -1,9 +1,11 @@
 """HTTP access to the audit trail and issue queue."""
 from contextlib import asynccontextmanager
+from collections import deque
+import logging
 from typing import Literal
 from pathlib import Path
 import sqlite3
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.security import HTTPBearer
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -64,6 +66,20 @@ class ChatMessage(BaseModel):
     body: str = Field(min_length=1, max_length=65536)
 
 
+class ServerLogBuffer(logging.Handler):
+    def __init__(self):
+        super().__init__(logging.INFO)
+        self.lines = deque(maxlen=500)
+        self.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
+
+    def emit(self, record):
+        self.lines.append(self.format(record)[:4096])
+
+    def recent(self, limit):
+        with self.lock:
+            return list(self.lines)[-limit:]
+
+
 class ApiApplication:
     """Own the API's clients, lifecycle, and route handlers."""
 
@@ -71,6 +87,7 @@ class ApiApplication:
                  api_config=None, auth_client=None, scheduler_client=None, goal_service=None,
                  gatekeeper=None, worker_notify=None, worker_status=None, lifecycle=None):
         self.config = api_config if api_config is not None else ApiConfig()
+        self.server_logs = ServerLogBuffer()
         self.auth = auth_client if auth_client is not None else OperatorAuthClient()
         self.database = DatabaseClient(database_path)
         database_path = self.database.config.database_path
@@ -113,6 +130,9 @@ class ApiApplication:
 
     def authorize(self, request, permission, target, *, inspection=False):
         if self.config.local_development:
+            origin = request.headers.get("origin")
+            if origin is not None and origin != f"{request.url.scheme}://{request.url.netloc}":
+                raise HTTPException(403, "Cross-origin operator requests are not allowed")
             return "local-development"
         authorization = request.headers.getlist("authorization")
         header = authorization[0] if len(authorization) == 1 else ""
@@ -131,14 +151,31 @@ class ApiApplication:
 
     @asynccontextmanager
     async def lifespan(self, app):
-        self.database.initialize()
-        if self.lifecycle is not None:
-            await self.lifecycle.start()
+        loggers = [logging.getLogger()]
+        uvicorn_logger = logging.getLogger("uvicorn")
+        if not uvicorn_logger.propagate:
+            loggers.append(uvicorn_logger)
+        for logger in loggers:
+            logger.addHandler(self.server_logs)
         try:
-            yield
-        finally:
+            self.database.initialize()
             if self.lifecycle is not None:
-                await self.lifecycle.close()
+                await self.lifecycle.start()
+            try:
+                yield
+            finally:
+                if self.lifecycle is not None:
+                    await self.lifecycle.close()
+        finally:
+            for logger in loggers:
+                logger.removeHandler(self.server_logs)
+
+    def access_mode(self) -> dict[str, bool]:
+        return {"token_required": not self.config.local_development}
+
+    def get_server_logs(self, request: Request, limit: int = Query(100, ge=1, le=500)):
+        self.authorize(request, "audit.read", "server-logs", inspection=True)
+        return {"lines": self.server_logs.recent(limit)}
 
     def operator(self, request: Request):
         if not self.config.local_development:
@@ -222,6 +259,17 @@ class ApiApplication:
         result["goal_policies"] = self.goals.catalog() if self.goals is not None else []
         return result
 
+    def health(self, response: Response) -> dict[str, str]:
+        response.headers["Cache-Control"] = "no-store"
+        if self.scheduler is not None and self.worker_status is not None:
+            worker = self.worker_status()
+            if worker.get("configured") and worker.get("running"):
+                scheduler = self.scheduler.status()
+                if scheduler.get("mode") == "ENABLED" and not scheduler.get("blockers"):
+                    return {"status": "ok"}
+        response.status_code = 503
+        return {"status": "unavailable"}
+
     def goal_policies(self, request: Request):
         self.authorize(request, "audit.read", "goal-policies", inspection=True)
         return self.goals.catalog() if self.goals is not None else []
@@ -301,8 +349,12 @@ class ApiApplication:
         site = Path(__file__).resolve().parents[1] / "ui_frontend" / "site"
         self.app.mount("/assets", StaticFiles(directory=site), name="operator-assets")
         self.app.add_api_route("/", lambda: FileResponse(site / "index.html"), methods=["GET"], include_in_schema=False)
-        self.app.add_api_route("/health", lambda: {"status": "ok"}, methods=["GET"])
+        self.app.add_api_route("/health", self.health, methods=["GET"], responses={
+            503: {"description": "Task processing is unavailable"},
+        })
         self.app.add_api_route("/api/me", self.identity, methods=["GET"])
+        self.app.add_api_route("/api/access", self.access_mode, methods=["GET"])
+        self.app.add_api_route("/api/logs", self.get_server_logs, methods=["GET"])
         self.app.add_api_route("/api/audit-trail", self.get_audit_trail, methods=["GET"])
         self.app.add_api_route("/api/report-bug", self.report_bug, methods=["POST"])
         self.app.add_api_route("/api/issues", self.list_priority_issues, methods=["GET"])

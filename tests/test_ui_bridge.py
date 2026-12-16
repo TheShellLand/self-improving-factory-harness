@@ -1,9 +1,10 @@
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
 from fastapi.testclient import TestClient
-from core.database import initialize_database
+from core.database import DatabaseClient, initialize_database
 from ui_backend.bridge import create_app as build_app
 from core.config import ApiConfig
 
@@ -18,6 +19,29 @@ class TestUIBridge(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.db = Path(self.temp.name) / "vault.db"
         self.client = self.enterContext(TestClient(create_app(self.db)))
+
+    def test_health_reports_unavailable_without_processing_adapters(self):
+        with TestClient(build_app(self.db)) as client:
+            response = client.get("/health")
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json(), {"status": "unavailable"})
+
+    def test_health_tracks_processing_availability(self):
+        state = {"mode": "ENABLED", "blockers": []}
+        worker = {"configured": True, "running": True}
+        scheduler = SimpleNamespace(database=DatabaseClient(self.db), status=lambda: state)
+        with TestClient(build_app(self.db, scheduler_client=scheduler,
+                                  worker_status=lambda: worker)) as client:
+            response = client.get("/health")
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json(), {"status": "ok"})
+            state["blockers"] = ["Recovery required"]
+            self.assertEqual(client.get("/health").status_code, 503)
+            state.update(mode="PAUSED", blockers=[])
+            self.assertEqual(client.get("/health").status_code, 503)
+            state["mode"] = "ENABLED"
+            worker["running"] = False
+            self.assertEqual(client.get("/health").status_code, 503)
 
     def test_report_persists_and_initialization_preserves_data(self):
         response = self.client.post("/api/report-bug", json={

@@ -2,7 +2,7 @@ FROM node:24-bookworm-slim
 RUN apt-get update \
     && apt-get install -y --no-install-recommends python3-venv \
     && rm -rf /var/lib/apt/lists/*
-RUN npm install --global @earendil-works/pi-coding-agent@1.4.0 \
+RUN npm install --global --prefer-online @earendil-works/pi-coding-agent@latest \
     && npm cache clean --force
 RUN mkdir -p /workspace /home/node/.pi/agent && chown -R node:node /workspace /home/node/.pi
 COPY scripts/pi_source_timing.mjs /opt/smelt/pi_source_timing.mjs

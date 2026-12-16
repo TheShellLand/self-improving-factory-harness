@@ -43,14 +43,19 @@ class HotLoaderConfig:
 
 
 class ApiConfig:
-    def __init__(self, host=None, port=None, *, local_development=False):
+    def __init__(self, host=None, port=None, *, local_development=None):
         self.host = host if host is not None else environ("SMELT_API_HOST", "0.0.0.0")
         self.port = int(port if port is not None else environ("SMELT_API_PORT", 8000))
         if not 1 <= self.port <= 65535:
             raise ValueError("API port must be between 1 and 65535")
+        if local_development is None:
+            local_development = environ("SMELT_LOCAL_DEVELOPMENT", False)
         if type(local_development) is not bool:
             raise ValueError("Local development must be explicitly selected")
         self.local_development = local_development
+        self.factory_worker = environ("SMELT_FACTORY_WORKER", False)
+        if type(self.factory_worker) is not bool:
+            raise ValueError("SMELT_FACTORY_WORKER must be true or false")
         self.print_startup_token = environ("SMELT_PRINT_STARTUP_TOKEN", False)
         if type(self.print_startup_token) is not bool:
             raise ValueError("SMELT_PRINT_STARTUP_TOKEN must be true or false")

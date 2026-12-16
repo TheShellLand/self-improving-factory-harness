@@ -40,7 +40,7 @@
     const deadline = setTimeout(() => controller.abort(), 15000);
     try {
       const response = await fetch(path, { method: body === undefined ? 'GET' : 'POST',
-        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        headers: { ...(token ? { Authorization: 'Bearer ' + token } : {}), 'Content-Type': 'application/json' },
         body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store',
         credentials: 'omit', signal: controller.signal });
       const data = await response.json();
@@ -266,31 +266,35 @@
   }
   async function refreshSelection() {
     const selected = state.selected;
-    if (!selected || !token) return;
+    if (!selected || !state.me) return;
     const detail = await api(`/api/issues/${encodeURIComponent(selected)}`);
     if (state.selected !== selected) return;
     state.detail = detail;
     renderDetail();
   }
   async function refresh() {
-    if (!token || state.refreshing) return;
+    if (!state.me || state.refreshing) return;
     state.refreshing = true;
     try { state.data = await api('/api/state'); renderGlobal(); await refreshSelection(); }
     catch (error) { notice(error.message, true); }
     finally { state.refreshing = false; }
+  }
+  async function connect() {
+    try {
+      state.me = await api('/api/me');
+      $('identity').textContent = state.me.actor + (state.me.permissions.includes('issue.submit') ? '' : ' · read only');
+      $('connection-dot').classList.add('connected');
+      $('login').classList.add('hidden'); $('console').classList.remove('hidden');
+      $('disconnect').classList.toggle('hidden', !token);
+      notice(''); await refresh();
+    } catch (error) { disconnect(); notice(error.message, true); }
   }
   $('login-form').addEventListener('submit', async (event) => {
     event.preventDefault();
     token = $('operator-token').value;
     $('operator-token').value = '';
     $('connect').disabled = true;
-    try {
-      state.me = await api('/api/me');
-      $('identity').textContent = state.me.actor + (state.me.permissions.includes('issue.submit') ? '' : ' · read only');
-      $('connection-dot').classList.add('connected');
-      $('login').classList.add('hidden'); $('console').classList.remove('hidden'); $('disconnect').classList.remove('hidden');
-      notice(''); await refresh();
-    } catch (error) { disconnect(); notice(error.message, true); }
+    try { await connect(); }
     finally { $('connect').disabled = false; }
   });
   $('disconnect').addEventListener('click', () => { disconnect(); notice('Disconnected.'); });
@@ -332,5 +336,8 @@
     catch (error) { notice(error.message, true); }
   });
   $('latest-events').addEventListener('click', () => { state.historyMode = false; state.eventSnapshot = null; state.older = []; renderEvents(); });
+  api('/api/access').then((access) => {
+    if (!access.token_required) return connect();
+  }).catch((error) => notice(error.message, true));
   setInterval(refresh, 1500);
 })();

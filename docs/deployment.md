@@ -68,6 +68,26 @@ configuration is under development and is not part of this API procedure.
 
 ## Deployment procedure
 
+For a loopback-only development factory that can rebuild and relaunch itself,
+run these commands from the checkout:
+
+```sh
+bash build.sh
+bash run.sh
+docker exec smelt-api bash /workspace/smelt/factory.sh rebuild
+```
+
+The last command starts a detached maintenance container. It builds both images,
+checks the agent image through RPC, then relaunches the factory on the same port
+with the same data volume. If the replacement cannot serve the API, the helper
+restarts the previous factory container. Follow the rebuild while it runs with
+`docker logs --follow smelt-api-rebuild`.
+
+This launcher enables direct local access and mounts the Docker daemon socket
+into the factory and its maintenance container. Access to that socket grants
+control over the Docker host. Use the launcher on a trusted development machine.
+Agent containers launched by the Docker RPC runner have no socket mount.
+
 For a local console, publish the API on loopback and pass
 `-e SMELT_OPERATOR_ALLOW_HTTP=true -e SMELT_PRINT_STARTUP_TOKEN=true` to
 `docker run`. When the credential registry is unset, the API generates a
@@ -104,6 +124,10 @@ docker logs --tail 100 smelt-api
 curl --fail --cacert /path/to/certificate.pem https://localhost:8000/health
 curl --fail --cacert /path/to/certificate.pem https://localhost:8000/openapi.json
 ```
+
+`/health` returns HTTP 200 when the worker is running and the scheduler is
+enabled without blockers. An API-only deployment, paused scheduler, or
+unavailable worker returns HTTP 503. Use `/openapi.json` to check API reachability.
 
 These public endpoints establish availability/schema access. An API client must
 send an Authorization Bearer header for protected routes; for example `/api/issues`

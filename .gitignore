@@ -225,3 +225,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Runtime SQLite databases (default SMELT_DB_PATH is ./history_vault.db)
+*.db

@@ -49,6 +49,13 @@ configured. Open the console and click **Resume** to enable task admission.
 `bash test.sh` opens an interactive development shell. See the
 [runtime guide](docs/runtime_guide.md) for model configuration.
 
+Run `bash stop.sh` to stop the factory, its rebuild helper, SMELT workers,
+checks and test shells. Run `bash delete.sh` to stop and remove those
+containers and remove the configured factory and agent image tags.
+Both commands keep the database volume. Use the same environment settings
+as for startup. Session workers and test shells are identified across the
+Docker daemon, so these commands also affect other SMELT sessions on it.
+
 Project settings use the `SMELT_` prefix. When upgrading, rename your exported
 settings and preserve their values, especially the database path. Reuse your
 existing Docker data volume. See the [deployment migration](docs/deployment.md#configuration).

@@ -7,6 +7,50 @@ export SMELT_FACTORY_PORT="${SMELT_FACTORY_PORT:-8000}"
 export SMELT_IMAGE="${SMELT_IMAGE:-smelt_factory}"
 export SMELT_AGENT_IMAGE="${SMELT_AGENT_IMAGE:-smelt_agent}"
 
+cleanup_containers() {
+    local action=$1 phase=$2 rows id name role session image remaining
+    rows="$(docker container ls -a --no-trunc --format '{{.ID}}|{{.Names}}|{{.Label "smelt.role"}}|{{.Label "smelt.session"}}')"
+    while IFS='|' read -r id name role session; do
+        [[ -n "$id" ]] || continue
+        case "$phase" in
+            rebuild) [[ "$role" == rebuild && "$name" == "$SMELT_FACTORY_NAME-rebuild" ]] || continue ;;
+            factory)
+                [[ "$role" == factory ]] || continue
+                [[ "$name" == "$SMELT_FACTORY_NAME" || "$name" == "$SMELT_FACTORY_NAME-previous-"* ]] || continue ;;
+            workers)
+                if [[ -z "$session" && "$role" != test ]]; then
+                    [[ "$name" == subagent_* ]] || continue
+                    image="$(docker container inspect --format '{{.Config.Image}}' "$id")"
+                    [[ "${image%:latest}" == "${SMELT_IMAGE%:latest}" || "${image%:latest}" == "${SMELT_AGENT_IMAGE%:latest}" ]] || continue
+                fi ;;
+        esac
+        # Auto-removed workers can disappear during graceful shutdown.
+        if ! docker container "$action" "$id"; then
+            remaining="$(docker container ls -aq --filter "id=$id")"
+            [[ -z "$remaining" ]] || return 1
+        fi
+    done <<< "$rows"
+}
+
+if [[ "${1:-}" == stop || "${1:-}" == delete ]]; then
+    # Stop launchers first, then rediscover any remaining workers.
+    cleanup_containers stop rebuild
+    cleanup_containers stop factory
+    cleanup_containers stop workers
+    if [[ "$1" == delete ]]; then
+        for phase in rebuild factory workers; do
+            cleanup_containers rm "$phase"
+        done
+        for image in "$SMELT_AGENT_IMAGE" "$SMELT_IMAGE"; do
+            existing="$(docker image ls -q -- "$image")"
+            if [[ -n "$existing" ]]; then
+                docker image rm -- "$image"
+            fi
+        done
+    fi
+    exit 0
+fi
+
 worker_env=(
     -e SMELT_PROVIDER -e SMELT_MODEL -e SMELT_PI_MODELS_PATH
     -e SMELT_AGENT_NETWORK -e SMELT_AGENT_ALLOW_SHELL -e SMELT_AGENT_ALLOW_APT
@@ -102,7 +146,7 @@ case "${1:-start}" in
         ;;
     rebuild)
         current_image="$(factory_image)"
-        docker run -d --rm --name "$SMELT_FACTORY_NAME-rebuild" \
+        docker run -d --rm --label smelt.role=rebuild --name "$SMELT_FACTORY_NAME-rebuild" \
             --volumes-from "$SMELT_FACTORY_NAME" \
             -e SMELT_FACTORY_NAME -e SMELT_FACTORY_PORT -e SMELT_IMAGE -e SMELT_AGENT_IMAGE \
             "${worker_env[@]}" \
@@ -114,7 +158,7 @@ case "${1:-start}" in
         replace_factory
         ;;
     *)
-        echo "Usage: bash factory.sh [start|rebuild]" >&2
+        echo "Usage: bash factory.sh [start|rebuild|stop|delete]" >&2
         exit 2
         ;;
 esac

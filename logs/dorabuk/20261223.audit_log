@@ -1,0 +1,24 @@
+2026-12-23 dorabuk — fresh-eyes project review
+
+Environment: macOS (Darwin 25.5.0), Python 3.15.2 venv at ~/venv/self-improving-factory-harness,
+shared skills at /tmp/SKILLS (pulled; /SKILLS absent). Skills applied: maintain-code,
+write-unit-tests, write-git-commit-messages.
+
+Baseline: 126 unit tests passing; every tracked Python module imports.
+
+Findings and actions:
+- Modules reinstated in 1ec5911 (docker_rpc, check_sandbox, operator_auth, operator_views,
+  proposal_verification, strategy_activation, ...) had lost their tests in 29b0efa.
+  Restored 11 test files (SIFH_ -> SMELT_, /healthz -> /health readiness). Suite: 211 OK.
+- AGENTS.md referenced AGENTS-SKILLS.md after its rename to SKILLS-EXTENSIONS.md; fixed.
+- README/runtime/deployment/goal docs referenced deleted operator_console.md,
+  reflection_client.md/.py, scripts.run_host and scripts.check_docker_rpc; fixed.
+- Removed empty stray files entry/points/script/shell; untracked stale history_vault.db, ignored *.db.
+
+Open (owner decision, not changed):
+- Milestone docs still cite deleted live-check helpers (scripts.check_*, backup_vault,
+  analyze_event_latency); PROJECT.md links docs/operator_console.md, docs/task_audit.md and
+  tests/test_reflection_client.py.
+- Backup/restore is documented and linked from README, but core/backup.py and its scripts are gone.
+- core/evaluation_registry.py is only used by tests.
+- New core/scheduler.py and core/factory_worker.py have no direct unit tests.

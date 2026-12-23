@@ -78,10 +78,6 @@ existing Docker data volume. See the [deployment migration](docs/deployment.md#c
   CLI access is required on the host running it; `ExecutorCore` provides async access.
 - `core/critic.py` reads session evidence. `EvolutionEngine` requires an injected
   reflection provider; `HotLoaderModule` applies its persisted JSON configuration.
-- `core/reflection_client.py` supplies bounded asynchronous pi analysis with
-  exact-session evidence. It requires opt-in accepted snapshot mode; proposals
-  remain inactive until separately evaluated and authorized. See
-  [reflection analysis](docs/reflection_client.md).
 - `core/strategy_activation.py` retains verified evaluations and complete accepted
   snapshots, supports exact restoration, and captures the strategy at task claim.
 - `core/docker_rpc.py` supplies session-bound Docker RPC, bounded output/deadlines,
@@ -94,12 +90,15 @@ existing Docker data volume. See the [deployment migration](docs/deployment.md#c
 - `core/coordinator.py` processes one issue through an injected runner, optional
   gatekeeper proposal, session-scoped reflection, and configuration reload.
 
-The [browser operator console](docs/operator_console.md) supports task/goal
-submission, live audit, source review, scheduling and verified recovery. Run
-`PYTHONPATH=. python -m scripts.run_host` on the configured Docker host for the
-combined API and worker. The image runs the API and includes Python dependencies and Git;
-it does not include a `pi` agent or Docker CLI. `PROJECT.md` distinguishes verified
-phase refactors from features that still need to be built or tested.
+- `core/factory_worker.py` connects the API to the supervised Docker worker and
+  `core/scheduler.py` owns durable single-owner task admission.
+
+The browser operator console in `ui_frontend/site` supports task submission, live
+audit, scheduling and recovery. `bash run.sh` starts the combined API and worker
+(`scripts.main` with `SMELT_FACTORY_WORKER=true`). The factory image includes Python
+dependencies, Git and the Docker CLI; the `pi` agent runs in the separate agent
+image built by `bash build.sh`. `PROJECT.md` distinguishes verified phase
+refactors from features that still need to be built or tested.
 
 Use the [backup/restore guide](docs/backup_restore.md) for host-owned consistent
 capture, required Git revision retention and isolated restoration. Restore does

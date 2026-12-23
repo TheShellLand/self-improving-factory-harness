@@ -76,11 +76,11 @@ budget, runs with networking disabled, and returns nonzero on protocol failure.
 The container is removed on exit. Docker image startup/pull time is outside the
 child deadline. `SMELT_AGENT_IMAGE` selects the image for both helpers.
 
-These checks do not establish model execution. Check the host Docker RPC transport
-and its timeout/cancellation cleanup with
-`PYTHONPATH=. python -m scripts.check_docker_rpc /path/to/new-evidence --lifecycle`.
-This retains an isolated vault and JSON evidence and requires verified STOPPED
-outcomes. See the Docker RPC guide for credential forwarding and output limits.
+These checks do not establish model execution. `tests/test_docker_rpc.py` covers
+the host Docker RPC transport and its timeout/cancellation cleanup against mocked
+Docker subprocesses. The live lifecycle helper (`scripts.check_docker_rpc`) was
+removed; its retained evidence is described in PROJECT.md. See the Docker RPC
+guide for credential forwarding and output limits.
 The factory launches the agent image for each admitted task.
 
 Using the configured Python interpreter:
@@ -95,11 +95,10 @@ test uses a deterministic runner, real temporary Git, and real temporary SQLite.
 It does not prove the live autonomous loop is operational. Live container issue
 execution, supervised recovery and durable scheduling have separate real checks;
 live strategy comparisons and browser operation have retained checks described
-in PROJECT.md. Run `PYTHONPATH=. python -m scripts.run_host` for the combined
-authorized API and fenced worker; see [operator console setup](operator_console.md)
-for required environment settings and the real Chrome verification helper.
-The [reflection client](reflection_client.md) and host
-PiRunner adapter exist; see
+in PROJECT.md. Run `bash run.sh` for the combined authorized API and fenced
+worker (`scripts.main` with `SMELT_FACTORY_WORKER=true`); see
+[deployment](deployment.md) for required environment settings.
+The host PiRunner adapter exists; see
 [pi client verification](pi_client.md) for its separate live arithmetic check.
 
 ## Signal integration
@@ -131,6 +130,5 @@ API until the host supplies its recovery adapter. For supervised execution, use
 and construct `RecoveryService` with `ExecutionStopClient(supervisor)`.
 See [execution-stop verification](execution_stop.md) for identity and fence rules.
 No automatic recovery daemon is implemented. The authenticated recovery UI is
-available through the [operator console](operator_console.md); the native host
-entry point supplies the required stop verifier and recovery adapter.
+served by the operator console in `ui_frontend/site`.
 See [recovery operations](recovery.md) for evidence checks and the recovery order.

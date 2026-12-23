@@ -1,9 +1,8 @@
 # API deployment configuration
 
 This guide covers the SMELT (Self-improving Model Execution Loop with Tests) operator API.
-The API image serves the browser dashboard. To start its model worker and
-scheduler, use the native Docker-host entry point described in
-[operator console setup](operator_console.md). See [runtime verification](runtime_guide.md) and
+The API image serves the browser dashboard. `bash run.sh` also starts its model
+worker and scheduler when a provider and model are configured. See [runtime verification](runtime_guide.md) and
 [recovery operations](recovery.md) for component contracts.
 
 ## Startup configuration

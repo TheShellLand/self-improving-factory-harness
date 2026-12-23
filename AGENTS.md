@@ -21,9 +21,9 @@ git config --global user.email "naisanza@gmail.com"
 
 If the values are incorrect, update them before proceeding with your workflow.
 
-# Link to AGENTS-SKILLS.md Instructions
+# Link to SKILLS-EXTENSIONS.md Instructions
 
-At the start of every task, always read [AGENTS-SKILLS.md](AGENTS-SKILLS.md) in this directory and execute its required
+At the start of every task, always read [SKILLS-EXTENSIONS.md](SKILLS-EXTENSIONS.md) in this directory and execute its required
 workflow before proceeding.
 
 ## Script Adherence Rule
@@ -57,7 +57,7 @@ logic including:
 
 # Procedural Integrity for skills
 
-All instructions within `AGENTS-SKILLS.md` are mandatory pre-conditions for any
+All instructions within `SKILLS-EXTENSIONS.md` are mandatory pre-conditions for any
 action involving skills discovery, reading, or execution. You must treat these
 workflows as an immutable "operating system" for your actions:
 

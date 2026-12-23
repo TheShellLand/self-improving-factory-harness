@@ -3,7 +3,7 @@
 Status: bounded durable text/source loops and live correction are implemented.
 PiRunner performs one structured invocation per iteration. The `/goal` operator
 interface binds admission to immutable host policies and selects the runner from
-that durable record. See [operator console setup](operator_console.md).
+that durable record.
 
 `core.goal.TextGoalRunner` provides an opt-in text-only building block around a
 runner such as `PiRunner`. The host supplies requirement descriptions and pure,
